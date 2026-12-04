@@ -1096,10 +1096,11 @@ const $=id=>document.getElementById(id);
   async function fetchFund(){
     const h={apikey:KEY,Authorization:'Bearer '+token()};
     const uidq=encodeURIComponent((sess&&sess.user&&sess.user.id)||'');
-    const [r,rp,rn]=await Promise.all([
+    const [r,rp,rn,ra]=await Promise.all([
       fetch(URL_+'/rest/v1/fund_data?select=id,payload',{headers:h}),
       fetch(URL_+'/rest/v1/permisos?select=perfil,perms&user_id=eq.'+uidq,{headers:h}).catch(()=>null),
-      fetch(URL_+'/rest/v1/padron_user?select=nombre&user_id=eq.'+uidq,{headers:h}).catch(()=>null)]);   /* asistencia-2411 */
+      fetch(URL_+'/rest/v1/padron_user?select=nombre&user_id=eq.'+uidq,{headers:h}).catch(()=>null),
+      fetch(URL_+'/rest/v1/padron_user?select=apodo&user_id=eq.'+uidq,{headers:h}).catch(()=>null)]);   /* apodo-0412 */   /* asistencia-2411 */
     if(!r.ok){const e=new Error('No se pudieron cargar los datos (HTTP '+r.status+').');e.status=r.status;throw e}
     const rows=await r.json(),by={};
     (rows||[]).forEach(x=>{if(x&&x.id&&x.payload)by[x.id]=x.payload});
@@ -1107,7 +1108,8 @@ const $=id=>document.getElementById(id);
     if(rp&&rp.ok){try{const j=await rp.json();if(j&&j.length)perms=j[0].perms||[]}catch(e){}}
     if(!by.main&&!by.comun&&perms.includes('*'))throw new Error('Los datos todavía no están disponibles.');
     let mi=null;if(rn&&rn.ok){try{const j=await rn.json();if(j&&j.length)mi=j[0].nombre}catch(e){}}
-    return {by,perms,mi};
+    let ap=null;if(ra&&ra.ok){try{const j=await ra.json();if(j&&j.length&&j[0].apodo)ap=String(j[0].apodo).trim()||null}catch(e){}}
+    return {by,perms,mi,ap};
   }
   function runDeferred(ids){
     ids.forEach(id=>{const t=$(id);if(!t)return;const sc=document.createElement('script');sc.textContent=t.textContent;document.body.appendChild(sc)});
@@ -1128,7 +1130,7 @@ const $=id=>document.getElementById(id);
     window.PERM_PHOTO=x=>!!x&&has('fotos:'+(x.category||''));
     window.PERM_NEWALB=has('fotos:*');
     window.DATA=p?p.DATA:null;window.PHOTOS=(f.by.comun&&f.by.comun.PHOTOS)||(p&&p.PHOTOS)||{};
-    window.ALIAS=p?(p.alias||''):'';window.CVU=p?(p.cvu||''):'';/* chatbot-2711 */window.COLECTA=p?(p.COLECTA||null):null;window.REUNION=f.by.reunion||null;window.PADRON=f.by.padron||null;window.MI_NOMBRE=f.mi||null;/* padron-2411 */
+    window.ALIAS=p?(p.alias||''):'';window.CVU=p?(p.cvu||''):'';/* chatbot-2711 */window.COLECTA=p?(p.COLECTA||null):null;window.REUNION=f.by.reunion||null;window.PADRON=f.by.padron||null;window.MI_NOMBRE=f.mi||null;window.MI_APODO=f.ap||null;/* padron-2411 */
     const B=document.body.classList;
     B.toggle('is-admin',isAdmin());B.toggle('no-fondo',!p);B.toggle('no-reunion',!has('reunion'));B.toggle('no-albnew',!has('fotos:*'));
     B.toggle('no-fotos',!(isAdmin()||perms.some(k=>k==='*'||k.indexOf('fotos:')===0)));
@@ -4201,7 +4203,7 @@ body.cb-open #cb-panel{display:flex}
   const ok=k=>!B.classList.contains('no-'+k);
   const D=()=>window.DATA||null, KP=()=>(D()&&D().kpi)||{};
   const me=()=>window.MI_NOMBRE||'';
-  const nombre=()=>{try{const n=(window.AUTH&&AUTH.user()&&AUTH.user().user_metadata&&AUTH.user().user_metadata.name)||disp(me());const w=n?n.trim().split(/\s+/):[];return w[1]||w[0]||''}catch(e){return ''}};
+  const nombre=()=>{try{const a=String(window.MI_APODO||'').trim();if(a)return a;/* apodo-0412 */const n=(window.AUTH&&AUTH.user()&&AUTH.user().user_metadata&&AUTH.user().user_metadata.name)||disp(me());const w=n?n.trim().split(/\s+/):[];return w[1]||w[0]||''}catch(e){return ''}};
   const yo=()=>{const m=fold(me());return m?((D()&&D().part)||[]).find(p=>fold(p.n)===m)||null:null};
   const fdate=x=>{const p=String(x||'').slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:String(x||'')};
   const gestion=()=>window.GESTION_ACTUAL||((KP().inicio||'').slice(0,4))||'';
@@ -4239,7 +4241,7 @@ body.cb-open #cb-panel{display:flex}
       if(ok('companeros')||ok('cumples'))o.push(['👥 Compañeros','comp']);
       if(ok('fotos')||ok('historias'))o.push(['📷 Fotos y recuerdos','fotos']);
       o.push(['🛟 Ayuda con la página','ayuda']);
-      const n=nombre();return{t:'¡Ahoy'+(n?', <b>'+esc(n)+'</b>':'')+'! Soy el Pirata de La XVII. ¿En qué te ayudo?',o}},
+      const n=nombre();return{t:'¡Bípedo'+(n?', <b>'+esc(n)+'</b>':'')+'! Soy el Pirata de La XVII. ¿En qué te ayudo?',o}},
     reunion:()=>({t:'¿Qué querés saber de la reunión?',o:[['¿Cuándo es?','cuando'],['¿Dónde es?','donde'],['¿Quiénes van?','quienes'],['¿Estoy confirmado?','voy'],...BACK('root')]}),
     cuando:()=>{const ms=TARGET-new Date(),d=Math.floor(ms/86400000);
       return{t:'La juntada es '+FECHA+'.'+(ms>0?'<span class="cb-big">'+(d>0?'Faltan '+nf.format(d)+(d===1?' día':' días'):'¡Falta menos de un día!')+'</span>':'<span class="cb-big">¡Es ahora!</span>'),o:[['¿Dónde es?','donde'],['¿Quiénes van?','quienes'],...BACK('reunion')]}},
