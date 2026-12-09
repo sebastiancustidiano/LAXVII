@@ -155,6 +155,8 @@ body.gate-open .gate{display:flex}
 .adm-box{margin-top:18px;padding-top:6px;border-top:2px dashed var(--line-strong)}
 .adm-tag{font:600 10px 'IBM Plex Mono',monospace;letter-spacing:.1em;text-transform:uppercase;background:var(--accent-soft);color:var(--accent);padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:middle}
 .adm-box select{width:100%;padding:11px 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2,#fbfcfa);font:inherit;color:inherit}
+body.clave-obl #acct-modal .marcha-x,body.clave-obl #hu-box,body.clave-obl #adm-box,body.clave-obl [id^="cb-"]{display:none!important}
+body.clave-obl #acct-modal{background:rgba(8,10,12,.94)}
 .adm-result{margin-top:10px;padding:12px;border-radius:12px;background:var(--accent-soft);text-align:center}
 .adm-res-t{margin:0 0 6px;font-size:14px}
 .adm-result code{display:block;font:700 20px 'IBM Plex Mono',monospace;letter-spacing:.04em;margin:4px 0 10px;user-select:all}
@@ -1148,7 +1150,7 @@ const $=id=>document.getElementById(id);
     if(p)setTimeout(mountGestion,0);
     document.body.classList.remove('locked');document.body.classList.remove('booting');document.body.classList.remove('gate-open');
     const ac=$('acct');if(ac)ac.hidden=false;
-    keepAlive();
+    keepAlive();claveObl();
   }
 
   /* ---------- perfiles-2411: datos de la juntada (solo con permiso 'reunion') ---------- */
@@ -1398,7 +1400,17 @@ const $=id=>document.getElementById(id);
     m.classList.add('open');m.setAttribute('aria-hidden','false');
     if($('adm-result'))$('adm-result').hidden=true;msg('adm-msg','');loadAdmin();try{huOpenAccount()}catch(e){}
   }
-  function closeAccount(){const m=$('acct-modal');if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true')}
+  /* clave-obl-0912: con la clave que dio el administrador, primero hay que elegir una propia */
+  let obl=false;
+  async function claveObl(){
+    let si=false;try{si=(await rpc('mi_clave_pendiente'))===true}catch(e){}
+    if(!si||!sess)return;
+    openAccount();obl=true;document.body.classList.add('clave-obl');
+    $('acct-title').textContent='Elegí tu contraseña';
+    $('acct-who').textContent='Estás usando la clave que te pasó el administrador. Para seguir, cambiala por una tuya.';
+  }
+  function oblListo(){if(!obl)return;obl=false;setTimeout(()=>{document.body.classList.remove('clave-obl');closeAccount()},1500)}
+  function closeAccount(){const m=$('acct-modal');if(!m||obl)return;m.classList.remove('open');m.setAttribute('aria-hidden','true')}
 
   function openGate(){document.body.classList.add('gate-open');msg('login-msg','');setTimeout(()=>{const i=$('login-leg');if(i)i.focus()},50)}
   function closeGate(){document.body.classList.remove('gate-open')}
@@ -1526,7 +1538,7 @@ const $=id=>document.getElementById(id);
           try{await authReq('token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:o})})}
           catch(err){return msg('pw-msg',(err.status===400||err.status===401)?'La contraseña actual no es correcta.':'No se pudo verificar la contraseña actual.')}
           await authReq('user',{method:'PUT',headers:{Authorization:'Bearer '+token()},body:JSON.stringify({password:a})});
-          pf.reset();msg('pw-msg','Contraseña cambiada. Usala la próxima vez que ingreses.',true);
+          pf.reset();msg('pw-msg','Contraseña cambiada. Usala la próxima vez que ingreses.',true);oblListo();
         }catch(err){msg('pw-msg',err.status===422?'Esa contraseña no es aceptada. Probá con otra, más larga o más variada.':'No se pudo cambiar la contraseña. Probá de nuevo.')}
       });
     }
