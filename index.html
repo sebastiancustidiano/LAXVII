@@ -1714,7 +1714,13 @@ if(DATA.kpi.corte && $('ashint-date')) $('ashint-date').textContent=DATA.kpi.cor
   const e=x=>String(x==null?'':x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const TIPO={ap:'Aporte',col:'Colecta',gas:'Gasto',inv:'Inversión'}, N=10;
   const fch=f=>{const p=String(f).split('-');return p.length===3?p[2]+'/'+p[1]:String(f)};
-  const sub=x=>{let s=TIPO[x.t]||'';if(x.t==='ap'&&x.m>0&&x.m%10000===0){const q=x.m/10000;s+=' · '+q+(q===1?' cuota':' cuotas')}if(x.d)s+=' · '+x.d;return s};
+  /* cuota-0912: la cuota sale de la gestión; cada aporte dice qué cuotas cubre, en orden de fecha */
+  const KC=DATA.kpi||{}, CU=Number(KC.cuota)||10000, ANIO=KC.cuota&&KC.inicio?String(KC.inicio).slice(0,4):'', QC=new Map(), AC={};
+  mv.map((x,i)=>({x,i})).filter(o=>o.x.t==='ap'&&o.x.m>0).sort((a,b)=>String(a.x.f).localeCompare(String(b.x.f))||b.i-a.i).forEach(({x})=>{
+    const a=AC[x.c]||0,q=x.m/CU,d=a/CU+1,h=d+q-1;AC[x.c]=a+x.m;
+    if(!Number.isInteger(q))return;
+    QC.set(x,ANIO&&Number.isInteger(d)&&h<=12?(q===1?d+'.ª cuota '+ANIO:'cuotas '+d+' a '+h+' de '+ANIO):q+(q===1?' cuota':' cuotas'))});
+  const sub=x=>{let s=TIPO[x.t]||'';if(QC.has(x))s+=' · '+QC.get(x);if(x.d)s+=' · '+x.d;return s};
   const amt=x=>x.t==='gas'?'<span style="color:var(--bad)">−'+money(x.m)+'</span>':(x.t==='inv'?money(x.m):'<span class="pos">+'+money(x.m)+'</span>');
   let filtro='all', todo=false;
   const btns=[...tg.querySelectorAll('button')];
@@ -1777,7 +1783,7 @@ $('k-comun').textContent=money(DATA.kpi.comun);
     photo.innerHTML = PHOTOS[p.n] ? `<img src="${PHOTOS[p.n]}" alt="${p.n}">` : sil;
     name.textContent=p.n;
     forr.innerHTML=forTxt(p.mora);
-    amount.textContent='Debe '+money(p.mora*10000);
+    amount.textContent='Debe '+money(p.mora*(Number((DATA.kpi||{}).cuota)||10000));
     reward.textContent='“'+rewards[k%rewards.length]+'”';
     ds.forEach((d,j)=>d.classList.toggle('on',j===k));
   }
