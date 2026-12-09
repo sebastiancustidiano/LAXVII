@@ -1036,7 +1036,7 @@ const $=id=>document.getElementById(id);
     <div id="adm-box" class="adm-box" hidden>
       <p class="pw-title">Administrar claves <span class="adm-tag">solo administrador</span></p>
       <label class="field">Compañero<select id="adm-user"><option value="">Cargando…</option></select></label>
-      <label class="field">Clave nueva (vacío = genera una temporal)<input id="adm-pass" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Opcional · mínimo 8 caracteres"></label>
+      <label class="field">Clave nueva (vacío = genera la clave sencilla)<input id="adm-pass" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Opcional · mínimo 8 caracteres"></label>
       <div class="actions"><button class="primary" type="button" id="adm-btn">Blanquear / cambiar clave</button></div>
       <p class="gate-msg" id="adm-msg" role="alert"></p>
       <div id="adm-result" class="adm-result" hidden>
@@ -1344,8 +1344,6 @@ const $=id=>document.getElementById(id);
     if(!r.ok){const e=new Error((j&&(j.message||j.hint))||('HTTP '+r.status));e.status=r.status;throw e}
     return j;
   }
-  const genTemp=()=>{const A='abcdefghjkmnpqrstuvwxyz23456789',b=new Uint32Array(8);crypto.getRandomValues(b);
-    const c=[...b].map(x=>A[x%A.length]).join('');return c.slice(0,4)+'-'+c.slice(4)};
   let admLoaded=false;
   async function loadAdmin(){
     const box=$('adm-box');if(!box)return;
@@ -1366,15 +1364,16 @@ const $=id=>document.getElementById(id);
       $('adm-result').hidden=true;
       if(!mat)return msg('adm-msg','Elegí a quién le querés cambiar la clave.');
       if(man&&man.length<8)return msg('adm-msg','La clave manual debe tener al menos 8 caracteres.');
-      const pw=man||genTemp(),opt=$('adm-user').selectedOptions[0].textContent.split(' · ')[0];
+      let pw=man;const opt=$('adm-user').selectedOptions[0].textContent.split(' · ')[0];
       btn.disabled=true;msg('adm-msg','Guardando…',true);
       try{
-        await rpc('admin_set_password',{p_matricula:mat,p_password:pw});
+        if(man)await rpc('admin_set_password',{p_matricula:mat,p_password:man});
+        else pw=await rpc('admin_reset_password',{p_matricula:mat});   /* clave-0912: la arma la base */
         msg('adm-msg','Clave actualizada. Se cerraron sus sesiones abiertas.',true);
         $('adm-res-t').textContent='Nueva clave de '+opt+' (matrícula '+mat+'):';
         $('adm-res-pw').textContent=pw;$('adm-result').hidden=false;$('adm-pass').value='';
-        last='Hola! Tu nueva clave para laxvii.com.ar es: '+pw+' · Usuario: tu matrícula ('+mat+'). Después podés cambiarla desde el ícono 👤.';
-      }catch(err){msg('adm-msg',err.status===403||err.status===401||err.status===404?'Tu usuario no tiene permiso de administrador.':'No se pudo cambiar la clave. Probá de nuevo.')}
+        last='Hola! Tu nueva clave para laxvii.com.ar es: '+pw+' · Usuario: tu matrícula ('+mat+'). Cambiala apenas entres, desde el ícono 👤.';
+      }catch(err){msg('adm-msg',err.status===403||err.status===401||err.status===404?'Tu usuario no tiene permiso de administrador.':/^El administrador/.test(err.message)?err.message:'No se pudo cambiar la clave. Probá de nuevo.')}
       finally{btn.disabled=false}
     });
     const cp=$('adm-copy');
