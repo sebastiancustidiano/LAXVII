@@ -340,6 +340,41 @@ html body #acct.con-foto{background-color:#0e2a42!important;background-size:cove
 .hu-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line-strong,#cdbd9f);font-size:13.5px}
 .hu-del{border:1px solid var(--line-strong,#cdbd9f);background:transparent;border-radius:999px;padding:5px 12px;font:600 12px 'Montserrat',sans-serif;cursor:pointer;color:inherit;white-space:nowrap}
 </style>
+<style id="historias-0912">
+#story-grid{align-items:start}
+#story-grid .story{padding:0}
+#story-grid summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 20px;cursor:pointer;list-style:none;border-radius:10px}
+#story-grid summary::-webkit-details-marker{display:none}
+#story-grid summary h3{margin:0;min-width:0;overflow-wrap:anywhere}
+#story-grid summary::after{content:"";flex:none;width:9px;height:9px;margin:-5px 4px 0 0;border:solid var(--rojo);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .2s}
+#story-grid details[open]>summary::after{transform:rotate(225deg);margin-top:5px}
+#story-grid summary:focus-visible{outline:3px solid var(--cel);outline-offset:-3px}
+#story-grid .story-body{padding:0 20px 20px}
+@media (prefers-reduced-motion:reduce){#story-grid summary::after{transition:none}}
+</style>
+<style id="companeros-0912">
+#comp-list[hidden]{display:none!important}
+#comp-toggle{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:14px;min-height:32px;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit}
+#comp-toggle::after{content:"";flex:none;width:10px;height:10px;margin-top:-6px;border:solid currentColor;border-width:0 3px 3px 0;transform:rotate(45deg);transition:transform .2s}
+#comp-toggle[aria-expanded=true]::after{transform:rotate(225deg);margin-top:6px}
+html body #companeros .comp-head .section-top h2{position:relative}
+#comp-toggle::before{content:"";position:absolute;inset:0}
+#comp-toggle:focus-visible{text-decoration:underline;text-underline-offset:5px}
+@media (prefers-reduced-motion:reduce){#comp-toggle::after{transition:none}}
+</style>
+<style id="memoria-0912">
+#memoria .mem-grid{align-items:start}
+#memoria .mem-card{padding:0}
+#memoria .mem-card summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;box-sizing:border-box;padding:14px 16px;cursor:pointer;list-style:none;border-radius:13px}
+#memoria .mem-card summary::-webkit-details-marker{display:none}
+#memoria .mem-card summary>div{min-width:0;overflow-wrap:anywhere}
+#memoria .mem-card .mem-years{font-size:14px;margin:3px 0 0}
+#memoria .mem-card summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 3px 0 0;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .2s}
+#memoria .mem-card details[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+#memoria .mem-card summary:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+#memoria .mem-body{padding:0 16px 16px}
+@media (prefers-reduced-motion:reduce){#memoria .mem-card summary::after{transition:none}}
+</style>
 </head>
 <body class="locked booting">
 
@@ -3146,7 +3181,7 @@ el('community').innerHTML=`
 <div class="album-bar" id="album-bar" hidden></div>
 <form class="upload-box" id="album-new" hidden><h3>Crear álbum</h3><div class="form-grid"><label class="field">Nombre<input id="album-name" required maxlength="60" placeholder="Ej. Campamento 1973"></label><label class="field">Descripción (opcional)<input id="album-desc" maxlength="160" placeholder="Una línea para ubicarlo"></label></div><div class="actions"><button class="primary" type="submit">Crear álbum</button><button class="secondary" type="button" id="album-new-cancel">Cancelar</button></div><p id="album-status" role="status" class="status"></p></form>
 <div class="album-grid" id="album-grid" hidden></div><div class="photo-grid" id="photo-grid"></div><p class="muted" id="photo-count"></p></section>
-<section class="community-section" id="companeros"><a class="secondary comp-back" href="#inicio">← Volver al inicio</a><div class="comp-head"><div class="comp-hero" role="img" aria-label="La promoción en el Liceo"></div><div class="section-top comp-title"><div><p class="eyebrow">LOS DE SIEMPRE</p><h2>Compañeros</h2><p class="comp-lema">Promoción XVII · Liceo Naval Militar Almirante Storni</p></div><a class="secondary" href="#ficha-box" id="ficha-link">Editar mi ficha →</a></div></div><p class="intro">Toda la Promoción XVII. Agregá a cada uno su foto, un dato personal (ciudad, profesión) y su cumpleaños con «Editar mi ficha».</p><label class="field">Buscar compañero<input class="search" id="people-search" type="search" placeholder="Nombre o apellido"></label><p class="comp-count" id="comp-count"></p><div class="people-grid" id="people-grid"></div><div id="ficha-box" style="margin-top:18px"></div></section>
+<section class="community-section" id="companeros"><a class="secondary comp-back" href="#inicio">← Volver al inicio</a><div class="comp-head"><div class="comp-hero" role="img" aria-label="La promoción en el Liceo"></div><div class="section-top comp-title"><div><p class="eyebrow">LOS DE SIEMPRE</p><h2><button type="button" id="comp-toggle" aria-expanded="false" aria-controls="comp-list">Compañeros</button></h2><p class="comp-lema">Promoción XVII · Liceo Naval Militar Almirante Storni</p></div><a class="secondary" href="#ficha-box" id="ficha-link">Editar mi ficha →</a></div></div><div id="comp-list" hidden><p class="intro">Toda la Promoción XVII. Agregá a cada uno su foto, un dato personal (ciudad, profesión) y su cumpleaños con «Editar mi ficha».</p><label class="field">Buscar compañero<input class="search" id="people-search" type="search" placeholder="Nombre o apellido"></label><p class="comp-count" id="comp-count"></p><div class="people-grid" id="people-grid"></div><div id="ficha-box" style="margin-top:18px"></div></div></section>
 <section class="community-section" id="historias"><p class="eyebrow">PARA QUE NO SE PIERDAN</p><h2>Historias que nos unen</h2><p class="intro">Anécdotas de aquellos años y de cada reencuentro.</p><form class="upload-box" id="story-form"><div class="form-grid"><label class="field">Título<input id="story-title" required maxlength="100" placeholder="¿Cómo empieza esta historia?"></label><label class="field">Tu nombre<input id="story-author" required maxlength="80"></label></div><label class="field">El recuerdo<textarea id="story-text" required maxlength="5000"></textarea></label><button class="primary" type="submit">Publicar historia</button></form><label class="field">Buscar recuerdo<input id="story-search" type="search" placeholder="Una palabra, un nombre…"></label><div class="story-grid" id="story-grid"></div>
 <h3 style="margin-top:30px">Libro de firmas</h3><form class="upload-box" id="sign-form"><div class="form-grid"><label class="field">Tu nombre<input id="sign-author" required maxlength="80"></label><label class="field">Tu saludo<input id="sign-text" required maxlength="600" placeholder="Un mensaje para los amigos"></label></div><button class="secondary">Firmar</button></form><div id="signatures"></div></section>
 <section class="community-section" id="recorrido"><p class="eyebrow">VOLVER A CAMINAR LOS PASILLOS</p><h2>Recorrido virtual por el Liceo</h2><p class="intro">El Liceo Naval Militar Almirante Storni ofrece un paseo 360° por sus instalaciones. Ideal para ver cómo está hoy la escuela antes del reencuentro.</p><a class="tour-card" href="https://www.lnas.edu.ar/recorrido-virtual/" target="_blank" rel="noopener"><span class="tour-ico">🧭</span><span class="tour-txt"><b>Hacer el recorrido 360°</b><small>Se abre en el sitio oficial del Liceo · lnas.edu.ar</small></span><span class="tour-go">↗</span></a></section>
@@ -3170,8 +3205,14 @@ function render(){
  renderBirthdays();
  if(el('pending-list'))el('pending-list').innerHTML=state.pending.map(p=>`<div class="birthday-row"><div><b>${esc(p.name)}</b><br><span>${fmt(p.amount)} · pendiente</span></div><button class="plain danger" data-delete-pending="${esc(p.id)}">Quitar</button></div>`).join('')+`<p class="muted">Total estimado pendiente: ${fmt(state.pending.reduce((a,p)=>a+p.amount,0))}</p>`;
 }
+window.compAbrir=on=>{el('comp-list').hidden=!on;el('comp-toggle').setAttribute('aria-expanded',on?'true':'false')};/* companeros-0912 */
+el('comp-toggle').onclick=()=>compAbrir(el('comp-list').hidden);
+el('ficha-link').addEventListener('click',()=>compAbrir(true));
+if(location.hash==='#ficha-box')compAbrir(true);
 function renderPeople(){setTimeout(()=>{const g=el('people-grid'),c=el('comp-count');if(g&&c){const n=g.querySelectorAll('.person').length;c.innerHTML=n+' de '+names.length+' compañeros · <a href="javascript:void(0)" id="comp-view">'+(g.classList.contains('as-list')?'ver como fichas':'ver como lista')+'</a>';el('comp-view').onclick=()=>{g.classList.toggle('as-list');renderPeople()}}},0);const fold=s=>s.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'');const q=fold(el('people-search').value);el('people-grid').innerHTML=names.filter(n=>fold(n+' '+((state.profiles[n]||{}).name||'')).includes(q)).map(n=>{const p=state.profiles[n]||{},photo=p.photo||PHOTOS[n],blank=/^Matrícula /.test(n)&&!(p.name&&p.name.trim()),mem=!!p.memorial,disp=(p.name&&p.name.trim())||(blank?('N° '+MAT[n]):n.replace(/\s*\(\d+\)$/,'')),ini=blank?'·':disp.split(' ').slice(0,2).map(w=>w[0]).join('');return `<article class="person${mem?' memorial':''}${blank?' blank':''}">${photo?`<img class="avatar" src="${SS(photo)}" alt="${esc(disp)}">`:`<span class="avatar">${esc(ini)}</span>`}<div><b>${esc(disp)}${mem?' <span class="mem-tag">🕯️</span>':''}</b><small>${blank?'Sin cargar':esc(p.bio||'Promoción XVII')}${p.day?`<br>🎂 ${p.day}/${p.month}`:''}</small></div></article>`}).join('')||empty('⌕','Sin coincidencias','Probá con otro nombre.');}
-function renderStories(){const q=el('story-search').value.toLocaleLowerCase('es');el('story-grid').innerHTML=state.stories.filter(s=>(s.title+' '+s.author+' '+s.text).toLocaleLowerCase('es').includes(q)).map(s=>`<article class="story"><h3>${esc(s.title)}</h3><small class="muted">${esc(s.author)} · ${stamp(s.created)}</small><p>${esc(s.text)}</p><div class="actions"><button class="plain" data-story-like="${esc(s.id)}">♡ ${s.likes||0}</button><button class="plain danger" data-delete-story="${esc(s.id)}">Quitar</button></div></article>`).join('')||empty('✎','Un montón para contar','Sumá una anécdota o buscá otro recuerdo.');}
+const storyOpen=new Set();/* historias-0912: las abiertas siguen abiertas al redibujar */
+el('story-grid').addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.sid;if(id)storyOpen[e.target.open?'add':'delete'](id)},true);
+function renderStories(){const q=el('story-search').value.toLocaleLowerCase('es');el('story-grid').innerHTML=state.stories.filter(s=>(s.title+' '+s.author+' '+s.text).toLocaleLowerCase('es').includes(q)).map(s=>`<article class="story"><details data-sid="${esc(s.id)}"${storyOpen.has(String(s.id))?' open':''}><summary><h3>${esc(s.title)}</h3></summary><div class="story-body"><small class="muted">${esc(s.author)} · ${stamp(s.created)}</small><p>${esc(s.text)}</p><div class="actions"><button class="plain" data-story-like="${esc(s.id)}">♡ ${s.likes||0}</button><button class="plain danger" data-delete-story="${esc(s.id)}">Quitar</button></div></div></details></article>`).join('')||empty('✎','Un montón para contar','Sumá una anécdota o buscá otro recuerdo.');}
 function upcoming(){const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());return names.filter(n=>state.profiles[n]?.day).map(n=>{const p=state.profiles[n];let date=new Date(today.getFullYear(),p.month-1,p.day);if(date<today)date=new Date(today.getFullYear()+1,p.month-1,p.day);return {n,...p,date}}).sort((a,b)=>a.date-b.date)}
 window.CUMPLES=()=>{try{return upcoming()}catch(e){return []}};/* chatbot-2711 */
 let bdayTimer=null,bdayIdx=0;
@@ -3356,12 +3397,14 @@ try{var _lb=document.querySelector('.local-banner');if(_lb&&remoteOn())_lb.inner
 try{const sv=localStorage.getItem('la-xvii-me');if(sv){const s=el('mi-sel');if(s)s.value=sv;openMine(sv)}}catch(e){}
 // --- En memoria ---
 const mem=document.createElement('section');mem.className='community-section';mem.id='memoria';el('cumples').after(mem);
+const memOpen=new Set();/* memoria-0912: las abiertas siguen abiertas al redibujar */
+mem.addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.mid;if(id)memOpen[e.target.open?'add':'delete'](id)},true);
 function renderMemorial(){
  const admin=isAdmin(),dead=names.filter(n=>(state.profiles[n]||{}).memorial);
  let html='<p class="eyebrow">LOS QUE NOS ACOMPAÑAN DESDE OTRO LADO</p><h2>En memoria 🕯️</h2><p class="intro mem-verse" style="font-family:\'IBM Plex Serif\',Georgia,serif;font-style:italic;font-size:17px;line-height:1.7;margin:10px 0 18px">Y si la muerte quiebra<br>tu vida al filo de una madrugada,<br>perdurará tu nombre<br>entre los héroes de la patria amada.</p>';
- if(admin){html+='<div class="upload-box"><h3>Administración · fallecidos</h3><div class="form-grid"><label class="field">Compañero<select id="mem-pick">'+names.map(n=>'<option value="'+esc(n)+'">'+esc(dispName(n))+'</option>').join('')+'</select></label><label class="field">Años (opcional, ej. 1979 – 2023)<input id="mem-years" maxlength="20"></label></div><div class="mi-row"><button class="primary" id="mem-mark">Marcar en memoria</button><button class="secondary" id="mem-unmark">Quitar marca</button></div></div>';}
+ if(admin){html+='<div class="upload-box"><h3>Administración · fallecidos</h3><div class="form-grid"><label class="field">Compañero<select id="mem-pick">'+names.map(n=>'<option value="'+esc(n)+'">'+esc(dispName(n))+'</option>').join('')+'</select></label><label class="field">Nacimiento – fallecimiento (ej. 12/03/1979 – 05/08/2023)<input id="mem-years" maxlength="40"></label></div><div class="mi-row"><button class="primary" id="mem-mark">Marcar en memoria</button><button class="secondary" id="mem-unmark">Quitar marca</button></div></div>';}
  if(!dead.length){html+='<div class="empty"><span class="empty-icon">🕯️</span><b>Sin registros</b><span>'+(admin?'Marcá a un compañero desde Administración.':'Un homenaje silencioso, por ahora.')+'</span></div>';}
- else{html+='<div class="mem-grid">'+dead.map(n=>{const p=state.profiles[n]||{},tr=(state.tributes||[]).filter(t=>t.pkey===n);return '<div class="mem-card"><div class="mem-name">'+esc(dispName(n))+' 🕯️</div>'+(p.years?'<div class="mem-years">'+esc(p.years)+'</div>':'')+'<div class="tributes">'+(tr.length?tr.map(t=>'<div class="tribute"><b>'+esc(t.author)+'</b> · <small class="muted">'+stamp(t.created)+'</small><br>'+esc(t.text)+(admin?' <button class="plain danger" data-del-trib="'+esc(t.id)+'">Quitar</button>':'')+'</div>').join(''):'<p class="muted" style="font-size:12.5px">Dejale la primera dedicatoria.</p>')+'</div><form class="mem-form" data-trib-for="'+esc(n)+'"><div class="mi-row"><input class="t-auth" placeholder="Tu nombre" maxlength="80" required><input class="t-text" placeholder="Unas palabras para dedicarle" maxlength="600" required><button class="primary">Dedicar</button></div></form></div>';}).join('')+'</div>';}
+ else{html+='<div class="mem-grid">'+dead.map(n=>{const p=state.profiles[n]||{},tr=(state.tributes||[]).filter(t=>t.pkey===n);return '<div class="mem-card"><details data-mid="'+esc(n)+'"'+(memOpen.has(n)?' open':'')+'><summary><div><div class="mem-name">'+esc(dispName(n))+' 🕯️</div>'+(p.years?'<div class="mem-years">'+esc(p.years)+'</div>':'')+'</div></summary><div class="mem-body"><div class="tributes">'+(tr.length?tr.map(t=>'<div class="tribute"><b>'+esc(t.author)+'</b> · <small class="muted">'+stamp(t.created)+'</small><br>'+esc(t.text)+(admin?' <button class="plain danger" data-del-trib="'+esc(t.id)+'">Quitar</button>':'')+'</div>').join(''):'<p class="muted" style="font-size:12.5px">Dejale la primera dedicatoria.</p>')+'</div><form class="mem-form" data-trib-for="'+esc(n)+'"><div class="mi-row"><input class="t-auth" placeholder="Tu nombre" maxlength="80" required><input class="t-text" placeholder="Unas palabras para dedicarle" maxlength="600" required><button class="primary">Dedicar</button></div></form></div></details></div>';}).join('')+'</div>';}
  mem.innerHTML=html;
  if(admin){
   el('mem-mark').onclick=async()=>{const k=el('mem-pick').value,y=el('mem-years').value.trim();try{await mutate(s=>{s.profiles[k]=Object.assign({day:0,month:0,bio:''},s.profiles[k],{memorial:true});if(y)s.profiles[k].years=y});notify('Marcado en memoria.')}catch(e){notify(e.message,true)}};
@@ -4240,7 +4283,7 @@ body.cb-open #cb-panel{display:flex}
       const p=yo(),sel=$('dz-who');if(p&&sel){const o=[...sel.options].find(o=>fold(o.textContent)===fold(p.n));if(o){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}}),
     fondo:()=>goHash('#fondo'),
     rendicion:()=>goHash('#fondo',()=>{const e=document.querySelector('#fondo ~ * .gastos, #gastos, [id*="rendic"]');if(e)e.scrollIntoView({block:'start'})}),
-    buscar:()=>goHash('#companeros',()=>{const i=$('people-search');if(i)i.focus()}),
+    buscar:()=>goHash('#companeros',()=>{if(window.compAbrir)compAbrir(true);const i=$('people-search');if(i)i.focus()}),
     ficha:()=>later(()=>{const l=$('ficha-link');if(l)l.click();else location.hash='#ficha-box'}),
     fotos:()=>goHash('#fotos'),
     subir:()=>goHash('#fotos',()=>{const b=$('show-upload');if(b)b.click()}),
