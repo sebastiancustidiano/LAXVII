@@ -3553,7 +3553,7 @@ function fundCompute(cfg, movs){
   part.forEach(p=>{p.gasto=rn(GT*p.pct/totpct,2);p.saldo=rn(p.val-p.mora*COMP-p.gasto,2)});
   const inst=(cfg.inst||[]).map(i=>({n:i.n,t:i.t,val:rn(i.val,2),rend:Number(i.costo)?rn(Number(i.val)/Number(i.costo)-1,4):0,tna:(i.tna==null||i.tna==='')?null:Number(i.tna),src:i.src==null?null:i.src}));
   const AB=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'], pm={}, gm={};
-  const ym=f=>{const p=String(f).slice(0,10).split('-');return (+p[0])+'-'+(+p[1])};
+  const ym=f=>{if(D(f)<INI)return y0i+'-'+m0i;/* evol-0912: lo anterior al inicio va al primer mes */const p=String(f).slice(0,10).split('-');return (+p[0])+'-'+(+p[1])};
   tx.forEach(x=>{pm[ym(x.f)]=(pm[ym(x.f)]||0)+Number(x.m)});
   G.forEach(g=>{gm[ym(g.f)]=(gm[ym(g.f)]||0)+g.imp});
   const evol=[]; let acc=FC;
@@ -3646,6 +3646,7 @@ function fundCompute(cfg, movs){
     try{ antes=fundCompute(cfg,movs); despues=fundCompute(w.cfg,w.movs); if((w.cfg.inst||[]).some(i=>Number(i.val)<0)) err='El efectivo de la cartera quedaría negativo. Revisá los montos o cargá la valuación.'; }catch(x){ err=x.message||String(x); }
     const pub=window.DATA&&window.DATA.kpi, desfase=antes&&pub&&(antes.kpi.capital!==pub.capital||antes.kpi.valor!==pub.valor||antes.kpi.ganancia!==pub.ganancia);
     const pubN=((window.DATA&&window.DATA.part)||[]).map(p=>p.n), suman=(cfg.nombres||[]).filter(n=>!pubN.includes(n)), salen=pubN.filter(n=>!(cfg.nombres||[]).includes(n)), nDif=suman.length+salen.length;   /* asistencia-2411 */
+    const evK=d=>((d&&d.evol)||[]).map(x=>[x.m,x.cap,x.ap,x.ret||0].join()).join('|'), evDif=!!antes&&evK(antes)!==evK(window.DATA);
 
     /* 1 · cargar movimiento */
     h+='<details class="tools" open><summary>Cargar movimiento</summary><div><form id="fa-form" autocomplete="off"><div class="form-grid">'
@@ -3693,7 +3694,8 @@ function fundCompute(cfg, movs){
     if(desfase) h+='<p class="danger">Atención: las cifras publicadas no coinciden con las del libro. No guardes hasta revisarlo.</p>';
     if(err) h+='<p class="danger">'+e(err)+'</p>';
     if(nDif) h+='<p class="fa-asist">La lista de aportantes cambió por la asistencia'+(suman.length?' · se suman: <b>'+e(suman.join(', '))+'</b>':'')+(salen.length?' · salen: <b>'+e(salen.join(', '))+'</b>':'')+'. Guardá para publicar las cifras con la lista nueva.</p>';
-    if(!ops.length&&!cfgNew&&!nDif) h+='<p class="muted">No hay cambios pendientes.</p>';
+    if(evDif) h+='<p class="fa-asist">El gráfico «Evolución del capital» se recalculó: suma al primer mes lo cobrado antes del inicio de la gestión. Guardá para publicarlo; las demás cifras no cambian.</p>';
+    if(!ops.length&&!cfgNew&&!nDif&&!evDif) h+='<p class="muted">No hay cambios pendientes.</p>';
     else{
       h+=ops.map((o,i)=>'<div class="fa-op"><span>'+e(textoOp(o))+'</span><button type="button" class="plain" data-act="op-del" data-i="'+i+'" aria-label="Quitar este cambio">Quitar</button></div>').join('');
       if(cfgNew) h+='<div class="fa-op"><span>Nueva valuación · corte '+e(dm(cfgNew.corte))+' · '+e(cfgNew.meses_n)+' cuotas vencidas · cartera '+e(pesos((cfgNew.inst||[]).reduce((s,i)=>s+Number(i.val),0)))+'</span><button type="button" class="plain" data-act="val-del">Quitar</button></div>';
@@ -4428,5 +4430,23 @@ body:not(.locked) .inst-val{text-align:right}
 body:not(.locked) footer{padding:0 16px 26px}
 body:not(.locked) .kpis .kpi{margin:0;height:auto;align-self:stretch}
 </style>
+<style id="pirata-1012">header.hero:not(.portal-top) .medal-pirata{cursor:pointer}.medal-pirata canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;pointer-events:none}
+/* cuenta regresiva: «MINUTOS» y «SEGUNDOS» con aire a los costados */
+@media(max-width:480px){body:not(.locked) .flip-unit{flex:1 1 0}body:not(.locked) .flip-unit:nth-child(3){flex-grow:1.2}body:not(.locked) .flip-unit:nth-child(4){flex-grow:1.4}}</style>
+<script>(function(){
+  var N=384,COLS=5,MS=[83, 42, 42, 42, 83, 83, 83, 83, 42, 42, 83, 42, 42, 125, 42, 83],PASO=MS.map(function(ms,i){return[i+2,ms]});
+  var GUION=[[1,110],[0,260],[1,110],[0,420]].concat(PASO,[[0,42]],PASO,[[0,520],[1,110],[0,60]]);
+  var m=document.querySelector('header.hero:not(.portal-top) .medal-pirata');
+  if(!m||!window.IntersectionObserver||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  var img=null,cv,cx,ve=false,anda=false,t=0;
+  function listo(){return ve&&!document.hidden&&!document.body.classList.contains('locked')&&!document.body.classList.contains('booting')}
+  function cuadro(i){cx.clearRect(0,0,N,N);if(i)cx.drawImage(img,(i%COLS)*N,Math.floor(i/COLS)*N,N,N,0,0,N,N)}
+  function cargar(){if(img)return;img=new Image();img.onload=function(){cv=document.createElement('canvas');cv.width=cv.height=N;cv.setAttribute('aria-hidden','true');cx=cv.getContext('2d');m.appendChild(cv)};img.src='/pirata-anim.webp'}
+  function esperar(ms){clearTimeout(t);t=setTimeout(function(){if(!listo())return esperar(1500);if(!cx){cargar();return esperar(1500)}vivir()},ms)}
+  function vivir(){if(anda||!cx)return;anda=true;clearTimeout(t);var k=0;(function sig(){if(k>=GUION.length||document.hidden){cuadro(0);anda=false;return esperar(12000)}cuadro(GUION[k][0]);setTimeout(sig,GUION[k++][1])})()}
+  new IntersectionObserver(function(e){ve=e[e.length-1].isIntersecting;if(ve&&listo())cargar()},{threshold:.6}).observe(m);
+  m.addEventListener('click',function(){cargar();vivir()});
+  esperar(5000);
+})();</script>
 </body>
 </html>
