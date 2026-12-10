@@ -1847,7 +1847,7 @@ $('evol-val').textContent=money(DATA.kpi.valor);
 (function(){
   const E=DATA.evol||[], valor=DATA.kpi.valor;
   if(!E.length){return;}
-  const CEL=innerWidth<700,W=CEL?Math.max(230,$("evol").clientWidth||innerWidth-80):1040,H=300,pl=CEL?62:70,pr=20,pt=18,pb=34, n=E.length;
+  const CEL=innerWidth<700,W=Math.min(1040,Math.max(230,$("evol").clientWidth||innerWidth-80)),H=300,pl=CEL?62:70,pr=20,pt=18,pb=34, n=E.length;
   const caps=E.map(d=>d.cap);
   const rets=E.map(d=>d.ret||0);
   const maxY=Math.max(valor, ...caps, ...rets)*1.08;
@@ -4392,6 +4392,41 @@ body:not(.locked) .ghead .gc{font-size:inherit}
 @media(max-width:640px){body:not(.locked) #memoria .eyebrow{padding-right:100px;letter-spacing:.06em}}
 body:not(.locked) .person p,body:not(.locked) .person small,body:not(.locked) .person .bio{font-family:'Montserrat',system-ui,sans-serif!important;letter-spacing:0}
 @media(max-width:640px){body:not(.locked) .site-nav .nav-links{gap:0!important}body:not(.locked) .site-nav .nav-links a{padding-left:11px!important;padding-right:11px!important;margin-left:0!important;margin-right:0!important}body:not(.locked) .eyebrow{letter-spacing:.05em!important}body:not(.locked) #movs-wrap .ghead,body:not(.locked) #movs-wrap .grow{padding-left:0;padding-right:0}}
+</style>
+<style id="compaginado-0912">
+/* Cuentas Claras: selector de gestión dentro de la pantalla y textos claros sobre azul */
+#fondo.section-heading>p:not(.eyebrow){color:#c5d3e0!important}
+#fondo .gest-bar{width:100%;max-width:100%}
+#fondo .gest-bar label{width:100%;max-width:100%;min-width:0;color:#e6edf4;box-sizing:border-box}
+#fondo .gest-bar select{width:auto;min-width:0;max-width:100%;box-sizing:border-box;color:#1d2a36;text-overflow:ellipsis}
+#fondo.section-heading .gest-bar .gest-aviso{color:#4a3700!important;max-width:100%;box-sizing:border-box}
+@media(max-width:640px){#fondo .gest-bar select{width:min(100%,340px)}#fondo .gest-aviso button{display:block;margin:10px auto 0}}
+/* Listas de movimientos: el concepto se acomoda y el importe no se corre */
+.ghead,.grow{min-width:0}
+.grow[style*="52px"]{grid-template-columns:52px minmax(0,1fr) auto!important}
+.grow .gc{min-width:0;overflow-wrap:break-word;hyphens:none}
+.grow .gi{white-space:nowrap}
+body:not(.locked) .chip.c-D{color:#7a4f00}
+body:not(.locked) #profile-remove{width:22px;height:22px;margin:0 10px 0 0;flex:none;display:inline-block;vertical-align:middle}
+#fondo-admin .fa-row{grid-template-columns:56px minmax(0,1fr) auto}
+#fondo-admin .fa-row .gc{min-width:0;overflow-wrap:break-word}
+#fondo-admin .fa-row .gi{white-space:nowrap}
+@media(max-width:560px){#fondo-admin .fa-row{grid-template-columns:56px minmax(0,1fr)}#fondo-admin .fa-row .gi{grid-column:2;text-align:left}}
+/* Cuenta regresiva en celulares: las cuatro columnas iguales y sin pasarse del recuadro */
+@media(max-width:480px){body:not(.locked) .flip-unit{min-width:0;padding:0 2px}body:not(.locked) .cd-lab{font-size:13px!important;letter-spacing:0!important}body:not(.locked) .cd-title{letter-spacing:2px!important}}
+@media(max-width:350px){body:not(.locked) .flip .card.top span{font-size:26px!important}}
+/* Tableta y ventanas medianas */
+@media(min-width:561px) and (max-width:1000px){body:not(.locked) .kpis{grid-template-columns:1fr 1fr!important}}
+@media(max-width:1140px){body:not(.locked) .jphoto img.s{right:-4px}}
+body:not(.locked) #companeros .comp-title,body:not(.locked) #companeros .comp-title>div{min-width:0;max-width:100%;box-sizing:border-box}
+@media(max-width:350px){body:not(.locked) .cd-lab{font-size:13px!important;letter-spacing:-.4px!important}body:not(.locked) .flip-unit{padding:0 1px}body:not(.locked) .flip-unit:nth-child(n+3){flex-grow:1.35}}
+@media(min-width:641px) and (max-width:1000px){body:not(.locked) #memoria .eyebrow{letter-spacing:.05em!important;max-width:340px}body:not(.locked) #companeros .comp-lema{font-size:15.5px;max-width:215px;margin:0 auto}}
+/* Detalles */
+body:not(.locked) .modal-top button{white-space:nowrap;flex:none}
+body:has(.marcha-overlay.open) #cb-fab{display:none!important}
+body:not(.locked) .inst-val{text-align:right}
+body:not(.locked) footer{padding:0 16px 26px}
+body:not(.locked) .kpis .kpi{margin:0;height:auto;align-self:stretch}
 </style>
 </body>
 </html>
