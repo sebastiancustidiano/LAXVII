@@ -1050,6 +1050,18 @@ const $=id=>document.getElementById(id);
 
 
 </script>
+<div id="ses-modal" class="marcha-overlay" style="z-index:980" role="dialog" aria-modal="true" aria-labelledby="ses-title" aria-hidden="true">
+  <div class="marcha-card">
+    <div class="marcha-head"><span class="marcha-eyebrow">SESIÓN VENCIDA</span><h2 id="ses-title">Volvé a ingresar</h2></div>
+    <p>Pasó mucho tiempo y tu sesión se cerró por seguridad. Ingresá de nuevo y seguís donde estabas: <b>lo que cargaste no se pierde</b>.</p>
+    <form id="ses-form">
+      <p id="ses-who" class="pw-title"></p>
+      <label class="field">Tu contraseña<input id="ses-pass" type="password" autocomplete="current-password" required autocapitalize="none"></label>
+      <div class="actions" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px"><button class="primary" id="ses-go" type="submit">Ingresar y seguir</button><button class="plain" id="ses-hu" type="button" hidden>Usar la huella</button><button class="plain" id="ses-no" type="button">Ahora no</button></div>
+      <p id="ses-msg" class="gate-msg" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</div>
 <div id="acct-modal" class="marcha-overlay" role="dialog" aria-modal="true" aria-labelledby="acct-title" aria-hidden="true" onclick="if(event.target===this)AUTH.closeAccount()">
   <div class="marcha-card">
     <button class="marcha-x" type="button" aria-label="Cerrar" onclick="AUTH.closeAccount()">×</button>
@@ -1114,15 +1126,82 @@ const $=id=>document.getElementById(id);
     const d=await authReq('token?grant_type=password',{method:'POST',body:JSON.stringify({email:leg+'@laxvii.com.ar',password:pass})});
     sess=toSess(d);save(sess);return sess;
   }
-  async function refresh(){
-    if(!sess)return false;
-    try{
-      const d=await authReq('token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:sess.refresh_token})});
-      sess=toSess(d);save(sess);return true;
-    }catch(e){
-      if(e.status>=400&&e.status<500){sess=null;save(null)}   /* sesion invalida -> afuera; sin red -> se mantiene */
-      return false;
-    }
+  /* sesion-1012: una sola renovación a la vez; si otra pestaña ya renovó, se usa esa */
+  let renov=null;
+  const ahora=()=>Math.floor(Date.now()/1000);
+  function deOtra(){const o=load();if(o&&o.user&&sess&&sess.user&&o.user.id===sess.user.id&&o.refresh_token!==sess.refresh_token&&o.expires_at-ahora()>120){sess=o;return true}return false}
+  function refresh(){
+    if(!sess)return Promise.resolve(false);
+    if(!renov)renov=(async()=>{
+      if(deOtra())return true;
+      const rt=sess.refresh_token;
+      try{
+        const d=await authReq('token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:rt})});
+        if(!sess)return false;
+        sess=toSess(d);save(sess);return true;
+      }catch(e){
+        if(e.status>=400&&e.status<500&&e.status!==429&&sess){   /* sesion invalida -> afuera; sin red -> se mantiene */
+          if(deOtra())return true;
+          ult=sess.user;sess=null;const o=load();if(!o||o.refresh_token===rt)save(null);
+          if(started)sesAbrir();
+        }
+        return false;
+      }
+    })().finally(()=>{renov=null});
+    return renov;
+  }
+  /* ---------- sesion vencida con la pagina abierta ---------- */
+  let ult=null,saliendo=false,espera=null;
+  const SES_TXT='Tu sesión venció y no se guardó. Volvé a ingresar y guardá de nuevo.';
+  function sesAbrir(){
+    const m=$('ses-modal');if(!m||saliendo)return;
+    if(!m.classList.contains('open')){msg('ses-msg','');$('ses-pass').value='';$('ses-hu').hidden=!huOK();
+      $('ses-who').textContent=((ult&&ult.user_metadata&&ult.user_metadata.name)||'');
+      m.classList.add('open');m.setAttribute('aria-hidden','false');setTimeout(()=>{try{$('ses-pass').focus()}catch(e){}},60)}
+  }
+  function sesCerrar(ok){
+    const m=$('ses-modal');m.classList.remove('open');m.setAttribute('aria-hidden','true');$('ses-pass').value='';
+    const w=espera;espera=null;if(w)w.fin(ok);
+  }
+  function sesLista(){   /* ya hay sesión nueva */
+    if(ult&&sess.user&&sess.user.id!==ult.id){saliendo=true;location.reload();return}
+    sesCerrar(true);
+  }
+  function reingresar(){
+    if(!espera){let fin;const p=new Promise(r=>{fin=r});espera={p,fin}}
+    sesAbrir();return espera.p;
+  }
+  function sesWire(){
+    const f=$('ses-form');if(!f)return;
+    f.addEventListener('submit',async e=>{
+      e.preventDefault();const b=$('ses-go'),mat=String((ult&&ult.email)||'').split('@')[0];b.disabled=true;msg('ses-msg','Ingresando…',true);
+      try{await login(mat,$('ses-pass').value);sesLista()}
+      catch(err){msg('ses-msg',err.status===400||err.status===401?'Contraseña incorrecta.':err.status===429?'Demasiados intentos. Esperá unos minutos e intentá de nuevo.':'No se pudo ingresar. Revisá tu conexión.')}
+      finally{b.disabled=false}
+    });
+    $('ses-hu').addEventListener('click',async()=>{
+      const b=$('ses-hu');b.disabled=true;msg('ses-msg','Esperando la huella…',true);
+      try{sess=await huSesion();save(sess);sesLista()}catch(err){msg('ses-msg',huErr(err,true))}finally{b.disabled=false}
+    });
+    $('ses-no').addEventListener('click',()=>sesCerrar(false));
+    /* control de todos los pedidos con sesión */
+    const f0=window.fetch.bind(window);
+    window.fetch=async function(u,o){
+      const h=o&&o.headers;
+      if(!started||saliendo||typeof u!=='string'||u.indexOf(URL_+'/')!==0||!h||typeof h.Authorization!=='string')return f0(u,o);
+      const lee=!o.method||/^(GET|HEAD)$/i.test(o.method),con=()=>f0(u,Object.assign({},o,{headers:Object.assign({},h,{Authorization:'Bearer '+token()})}));
+      const tener=async()=>{
+        if(sess&&sess.expires_at-ahora()<60)await refresh();
+        if(sess)return;
+        if(lee||!(await reingresar()))throw new Error(lee?'Tu sesión venció. Volvé a ingresar.':SES_TXT);
+      };
+      await tener();
+      const usado=token(),r=await con();
+      if(r.status!==401)return r;
+      if(sess&&token()===usado)await refresh();
+      await tener();
+      return token()===usado?r:con();
+    };
   }
   /* politica de claves: 8+ caracteres, minuscula, mayuscula, numero y caracter especial */
   const pwCheck=v=>({len:v.length>=8,low:/[a-zñ]/.test(v),up:/[A-ZÑ]/.test(v),num:/[0-9]/.test(v),sym:/[^A-Za-z0-9ñÑ\s]/.test(v)});
@@ -1419,7 +1498,7 @@ const $=id=>document.getElementById(id);
 
   /* ---------- salir ---------- */
   function logout(){
-    sess=null;save(null);
+    saliendo=true;sess=null;save(null);
     try{localStorage.removeItem('la-xvii-me');localStorage.removeItem('laxvii-firmas-v1')}catch(e){}
     const done=()=>location.reload();
     try{const q=indexedDB.deleteDatabase('la-xvii-comunidad-v1');q.onsuccess=q.onerror=q.onblocked=done;setTimeout(done,1500)}catch(e){done()}
@@ -1482,14 +1561,17 @@ const $=id=>document.getElementById(id);
     if(c==='webauthn_challenge_expired'||c==='webauthn_challenge_not_found')return 'Tardó demasiado. Probá de nuevo.';
     if(n==='SecurityError')return 'Este navegador no permite usar la huella en esta dirección.';
     return login?'No se pudo ingresar con huella. Probá con tu clave.':'No se pudo activar la huella. Probá de nuevo.'}
+  async function huSesion(){
+    const o=await huReq('passkeys/authentication/options','POST',{});
+    const c=await navigator.credentials.get({publicKey:huGetOpts(o.options)});
+    const d=await huReq('passkeys/authentication/verify','POST',{challenge_id:o.challenge_id,credential:huJSON(c,false)});
+    const s=d&&(d.session||d);if(!s||!s.access_token)throw new Error('sin sesión');
+    return toSess(s);
+  }
   async function huLogin(){
     const btn=$('hu-btn');btn.disabled=true;msg('hu-login-msg','Esperando la huella…',true);
     try{
-      const o=await huReq('passkeys/authentication/options','POST',{});
-      const c=await navigator.credentials.get({publicKey:huGetOpts(o.options)});
-      const d=await huReq('passkeys/authentication/verify','POST',{challenge_id:o.challenge_id,credential:huJSON(c,false)});
-      const s=d&&(d.session||d);if(!s||!s.access_token)throw new Error('sin sesión');
-      sess=toSess(s);save(sess);
+      sess=await huSesion();save(sess);
       try{localStorage.setItem('la-xvii-huella','1')}catch(e){}
       await start();msg('hu-login-msg','');
     }catch(err){
@@ -1582,7 +1664,7 @@ const $=id=>document.getElementById(id);
 
   /* ---------- arranque ---------- */
   async function boot(){
-    wire();
+    wire();sesWire();
     sess=load();
     if(sess){
       if(sess.expires_at-Math.floor(Date.now()/1000)<120)await refresh();
@@ -1611,11 +1693,13 @@ const $=id=>document.getElementById(id);
   const pr=String(DATA.kpi.corte||'').split('/');
   const t0=pr.length===3?new Date(+pr[2],+pr[1]-1,+pr[0],18,0,0).getTime():Date.now();
   const rate=(DATA.inst||[]).reduce((s,i)=>s+((i.tna||0)*(i.val||0)),0)/365/86400000*0.5; // $ por ms · ritmo conservador: mitad de la tasa
-  const now=()=>base+Math.max(0,Date.now()-t0)*rate;
+  const dia=f=>{const p=String(f).split('-');return new Date(+p[0],+p[1]-1,+p[2],18,0,0).getTime()}, FL=(DATA.inst||[]).filter(i=>i.tna&&i.val).map(i=>({r:i.tna*i.val/365/86400000*0.5,a:i.desde&&!i.rend?dia(i.desde):t0,b:i.vence?dia(i.vence):Infinity}));   /* inversion-1012 */
+  const now=()=>base+FL.reduce((s,x)=>s+Math.max(0,Math.min(Date.now(),x.b)-x.a)*x.r,0);
+  const desdeTx=(DATA.inst||[]).some(i=>i.tna&&i.desde&&!i.rend)?'desde que se invirtió':'desde el corte del '+(DATA.kpi.corte||'');
   const show=v=>{box.textContent='$'+nf2.format(v)};
   const note=document.createElement('div');note.className='k-live';
   const tnas=(DATA.inst||[]).filter(i=>i.tna).map(i=>nf1.format(i.tna*100)+'% TNA');
-  note.textContent=rate>0?('● Estimado conservador en vivo desde el corte del '+(DATA.kpi.corte||'')+(tnas.length?' · a la mitad de la tasa ('+tnas.join(' + ')+')':'')):'';
+  note.textContent=rate>0?('● Estimado conservador en vivo '+desdeTx+(tnas.length?' · a la mitad de la tasa ('+tnas.join(' + ')+')':'')):'';
   box.insertAdjacentElement('afterend',note);
   const st=document.createElement('style');st.textContent='.k-live{margin-top:4px;font:600 var(--f11,11px)/1.3 "IBM Plex Mono",monospace;letter-spacing:.04em;color:var(--muted)}.k-live::first-letter{color:#2e9d5b}';document.head.appendChild(st);
   // arranque: cuenta desde cero hasta el valor de hoy, después sigue sumando centavos
@@ -1850,13 +1934,14 @@ $('evol-val').textContent=money(DATA.kpi.valor);
   const CEL=innerWidth<700,W=Math.min(1040,Math.max(230,$("evol").clientWidth||innerWidth-80)),H=300,pl=CEL?62:70,pr=20,pt=18,pb=34, n=E.length;
   const caps=E.map(d=>d.cap);
   const rets=E.map(d=>d.ret||0);
-  const maxY=Math.max(valor, ...caps, ...rets)*1.08;
-  const X=i=> pl+(W-pl-pr)*(n===1?0:i/(n-1));
+  const maxY=(Math.max(valor, ...caps, ...rets)||1)*1.18;   /* grafico-1012: aire arriba para el valor */
+  const mg=CEL?16:30, paso=(W-pl-pr-2*mg)/Math.max(1,n-1);   /* los meses no tocan el eje; con uno solo, va al centro */
+  const X=i=> n===1?pl+(W-pl-pr)/2:pl+mg+paso*i;
   const Y=v=> pt+(H-pt-pb)*(1-v/maxY);
   const gy=[0,.25,.5,.75,1].map(f=>{const v=maxY*f, yy=Y(v);
-    const lbl=v>=1e6?'$'+(v/1e6).toFixed(1)+'M':'$'+Math.round(v/1000)+'k';
+    const lbl=!v?'$0':v>=1e6?'$'+(v/1e6).toFixed(1)+'M':'$'+Math.round(v/1000)+'k';
     return `<line x1="${pl}" y1="${yy}" x2="${W-pr}" y2="${yy}" stroke="var(--line)" stroke-width="1"/><text class="axis" x="${pl-8}" y="${yy+4}" text-anchor="end">${lbl}</text>`;}).join('');
-  const bw=14;
+  const bw=n===1?(CEL?34:44):Math.max(5,Math.min(CEL?22:30,paso*(rets.some(r=>r>0)?.4:.62)));
   const bars=E.map((d,i)=>{
     const hasRet=(d.ret||0)>0;
     let s='';
@@ -1870,9 +1955,9 @@ $('evol-val').textContent=money(DATA.kpi.valor);
   for(let i=1;i<n;i++) line+=` L ${X(i)} ${Y(caps[i])}`;
   const area=line+` L ${X(n-1)} ${Y(0)} L ${X(0)} ${Y(0)} Z`;
   const dots=E.map((d,i)=>`<circle cx="${X(i)}" cy="${Y(d.cap)}" r="2.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>`).join('');
-  const xlab=E.map((d,i)=>CEL&&n>6&&(n-1-i)%2?'':`<text class="axis" x="${X(i)}" y="${H-10}" text-anchor="middle">${d.m}</text>`).join('');
+  const xlab=E.map((d,i)=>(n-1-i)%Math.ceil(40/paso)?'':`<text class="axis" x="${X(i)}" y="${H-10}" text-anchor="middle">${d.m}</text>`).join('');
   const vx=X(n-1), vy=Y(valor);
-  const vmark=`<circle cx="${vx}" cy="${vy}" r="5" fill="var(--mid)"/><text class="axis" x="${vx-8}" y="${vy-8}" text-anchor="end" fill="var(--mid)" style="font-weight:600">${money(valor)}</text>`;
+  const vmark=`<circle cx="${vx}" cy="${vy}" r="5" fill="var(--mid)"/><text class="axis evol-valor" x="${n===1?vx:Math.min(vx+mg,W-4)}" y="${vy-12}" text-anchor="${n===1?'middle':'end'}" style="font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round">${money(valor)}</text>`;
   $('evol').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución del capital del fondo">
     <defs><linearGradient id="ev" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity="0.20"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
     ${gy}${bars}<path d="${area}" fill="url(#ev)"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round"/>${dots}${vmark}${xlab}
@@ -3551,7 +3636,7 @@ function fundCompute(cfg, movs){
   });
   const totpct=sum(part.map(p=>p.pct))||1;
   part.forEach(p=>{p.gasto=rn(GT*p.pct/totpct,2);p.saldo=rn(p.val-p.mora*COMP-p.gasto,2)});
-  const inst=(cfg.inst||[]).map(i=>({n:i.n,t:i.t,val:rn(i.val,2),rend:Number(i.costo)?rn(Number(i.val)/Number(i.costo)-1,4):0,tna:(i.tna==null||i.tna==='')?null:Number(i.tna),src:i.src==null?null:i.src}));
+  const inst=(cfg.inst||[]).map(i=>Object.assign({n:i.n,t:i.t,val:rn(i.val,2),rend:Number(i.costo)?rn(Number(i.val)/Number(i.costo)-1,4):0,tna:(i.tna==null||i.tna==='')?null:Number(i.tna),src:i.src==null?null:i.src},i.desde?{desde:i.desde}:{},i.vence?{vence:i.vence}:{}));   /* inversion-1012 */
   const AB=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'], pm={}, gm={};
   const ym=f=>{if(D(f)<INI)return y0i+'-'+m0i;/* evol-0912: lo anterior al inicio va al primer mes */const p=String(f).slice(0,10).split('-');return (+p[0])+'-'+(+p[1])};
   tx.forEach(x=>{pm[ym(x.f)]=(pm[ym(x.f)]||0)+Number(x.m)});
@@ -3590,14 +3675,31 @@ function fundCompute(cfg, movs){
 
   let cfg=null, movs=[], colecta=null, stamp=null, ops=[], cfgNew=null, abierto=null, verTodo=false, confirmar=false, aviso='', avisoOk=false, cargando=true, falla='', guardando=false, valDraft=null;
 
+  /* inversion-1012: una inversión es un instrumento con «desde»; el efectivo no tiene TNA ni «desde» */
+  const esCaja=q=>q.tna==null&&!q.desde, claveMov=x=>[String(x.f).slice(0,10),String(x.c).trim(),Number(x.m).toFixed(2)].join('|'), idInst=q=>[q.n,q.desde||'',Number(q.costo).toFixed(2)].join('|');
+  const instDe=(x,q)=>!!q.desde&&idInst(q)===[String(x.c).trim(),String(x.f).slice(0,10),Number(x.m).toFixed(2)].join('|');
+  const pctT=t=>String(Math.round(t*10000)/100).replace('.',','), detInv=(tna,v)=>[tna!=null?'TNA '+pctT(tna)+'%':'',v?'vence el '+dm(v):''].filter(Boolean).join(' · ')||'Invertido';
+  const efectivo=c=>(c.inst||[]).filter(esCaja).reduce((s,q)=>s+Number(q.val),0), invertido=c=>(c.inst||[]).filter(q=>!esCaja(q)).reduce((s,q)=>s+Number(q.val),0);
+  const estim=q=>q.tna&&q.desde&&q.vence?Number(q.costo)*(1+q.tna*Math.round((Date.parse(q.vence)-Date.parse(q.desde))/864e5)/365):null;
+  const CON_VAL='Tenés una valuación manual sin guardar. Guardala o quitala antes de mover inversiones.';
   /* ---------- estado de trabajo = lo guardado + los cambios pendientes ---------- */
   function trabajo(){
     const m=movs.map(x=>Object.assign({},x)); let c=colecta?JSON.parse(JSON.stringify(colecta)):null, colCambia=false, n=0;
     const cw=JSON.parse(JSON.stringify(cfgNew||cfg)); let cfgCambia=!!cfgNew; const r2=v=>Math.round(v*100)/100;
     /* el efectivo es el instrumento sin TNA; si hay una valuación nueva cargada a mano, manda esa y no se ajusta */
-    const caja=delta=>{ if(cfgNew) return; let i=(cw.inst||[]).findIndex(q=>q.tna==null); if(i<0){ cw.inst=(cw.inst||[]).concat([{n:'Efectivo · disponible',t:'Disponible, sin invertir',costo:0,val:0,tna:null,src:null}]); i=cw.inst.length-1; }
+    const caja=delta=>{ if(cfgNew) return; let i=(cw.inst||[]).findIndex(esCaja); if(i<0){ cw.inst=(cw.inst||[]).concat([{n:'Efectivo · disponible',t:'Disponible, sin invertir',costo:0,val:0,tna:null,src:null}]); i=cw.inst.length-1; }
       cw.inst[i].val=r2(Number(cw.inst[i].val)+delta); cw.inst[i].costo=r2(Number(cw.inst[i].costo)+delta); cfgCambia=true; };
+    /* inversion-1012 */
+    let mal=''; const marcar=k=>{cw.aplicados=(cw.aplicados||[]).filter(x=>x!==k).concat([k])};
+    const colocar=(f,c,m,tna,vence,k)=>{ if(cfgNew) return; caja(-m); cw.inst.push(Object.assign({n:c,t:detInv(tna,vence),costo:m,val:m,tna:tna,src:null,desde:f},vence?{vence:vence}:{})); marcar(k); };
+    const cobrar=o=>{ if(cfgNew) return; const i=cw.inst.findIndex(q=>idInst(q)===o.inst); if(i<0){ mal='Hay un cobro sin su inversión. Quitalo de los cambios y volvé a cargarlo.'; return; }
+      const q=cw.inst[i]; if(o.total) cw.inst.splice(i,1); else if(o.m>=Number(q.val)){ mal='El rescate parcial no puede ser igual o mayor que lo invertido.'; return; } else { const p=o.m/Number(q.val); q.costo=r2(Number(q.costo)*(1-p)); q.val=r2(Number(q.val)-o.m); }
+      caja(o.m); marcar(claveMov(o)); };
     ops.forEach(o=>{
+      if(o.op==='aplicar'){ const x=m.find(y=>y.seq===o.seq); if(x&&!x.anulado_at) colocar(x.f,x.c,Number(x.m),o.tna,o.vence,claveMov(x)); return; }
+      if(o.op==='add'&&o.t==='inv'&&o.acc==='colocar') colocar(o.f,o.c,o.m,o.tna,o.vence,claveMov(o));
+      if(o.op==='add'&&o.t==='inv'&&o.acc==='cobrar') cobrar(o);
+      if(o.op==='anular'&&o.caja){ const x=m.find(y=>y.seq===o.seq); if(x&&x.t==='inv'&&!cfgNew){ const i=cw.inst.findIndex(q=>instDe(x,q)); if(i>=0){ const q=cw.inst.splice(i,1)[0]; caja(Number(q.costo)); cw.aplicados=(cw.aplicados||[]).filter(k=>k!==claveMov(x)); } } }
       if(o.op==='add'){ n++; m.push({seq:1e12+n,nuevo:true,f:o.f,t:o.t,c:o.c,d:o.d||null,m:o.m,inv_desde:o.inv_desde||null,no_score:false,colecta:!!o.colecta,anulado_at:null});
         if(o.caja&&o.t!=='inv') caja(o.t==='gas'?-o.m:o.m);
         if(o.t==='col'&&o.colecta&&c){ c.donantes=(c.donantes||[]).concat([[o.c,o.m]]); c.recaudado=(c.recaudado||0)+o.m; c.remanente=(c.remanente||0)+o.m; colCambia=true; } }
@@ -3605,9 +3707,11 @@ function fundCompute(cfg, movs){
           if(x.t==='col'&&x.colecta&&c){ const i=(c.donantes||[]).findIndex(d=>d[0]===x.c&&Number(d[1])===Number(x.m)); if(i>=0){ c.donantes.splice(i,1); c.recaudado-=Number(x.m); c.remanente-=Number(x.m); colCambia=true; } } } }
       else if(o.op==='invertir'){ const x=m.find(y=>y.seq===o.seq); if(x) x.inv_desde=o.inv_desde||null; }
     });
-    return {movs:m, cfg:cw, cfgCambia:cfgCambia, colecta:c, colCambia:colCambia};
+    return {movs:m, cfg:cw, cfgCambia:cfgCambia, colecta:c, colCambia:colCambia, mal:mal};
   }
   const textoOp=o=>{
+    if(o.op==='aplicar'){ const y=movs.find(z=>z.seq===o.seq)||{}; return 'Aplicar a la cartera · '+y.c+' · '+pesos(Number(y.m))+' · '+detInv(o.tna,o.vence)+' · sale del efectivo'; }
+    if(o.op==='add'&&o.t==='inv'&&o.acc!=='nota') return (o.acc==='cobrar'?'Cobro de inversión · ':'Nueva inversión · ')+o.c+' · '+pesos(o.m)+' · '+dm(o.f)+(o.acc==='cobrar'?' · vuelve al efectivo':' · '+detInv(o.tna,o.vence)+' · sale del efectivo');
     if(o.op==='add') return 'Nuevo · '+TIPO[o.t]+' · '+o.c+' · '+pesos(o.m)+' · '+dm(o.f)+(o.t==='ap'?(o.inv_desde?' · invertido desde '+dm(o.inv_desde):' · sin invertir'):'')+(o.colecta?' · suma a la lista de la colecta':'')+(o.caja&&o.t!=='inv'&&!cfgNew?' · ajusta el efectivo':'');
     const x=movs.find(y=>y.seq===o.seq)||{};
     if(o.op==='anular') return 'Anular · '+TIPO[x.t]+' · '+x.c+' · '+pesos(Number(x.m))+' · '+dm(x.f)+' · motivo: '+o.motivo+(o.caja&&x.t!=='inv'&&!cfgNew?' · revierte el efectivo':'');
@@ -3628,7 +3732,7 @@ function fundCompute(cfg, movs){
 
   /* ---------- pantalla ---------- */
   function filaInst(i,k){
-    return '<div class="fa-inst" data-k="'+k+'"><label class="field">Instrumento<input data-i="n" maxlength="80" value="'+e(i.n)+'"></label>'
+    return '<div class="fa-inst" data-k="'+k+'" data-x="'+e(JSON.stringify(Object.assign({},i.desde?{desde:i.desde}:{},i.vence?{vence:i.vence}:{})))+'"><label class="field">Instrumento<input data-i="n" maxlength="80" value="'+e(i.n)+'"></label>'
       +'<label class="field">Detalle<input data-i="t" maxlength="120" value="'+e(i.t||'')+'"></label>'
       +'<label class="field">Valor hoy ($)<input data-i="val" inputmode="decimal" value="'+e(nf2.format(Number(i.val)||0))+'"></label>'
       +'<label class="field">TNA %<input data-i="tna" inputmode="decimal" value="'+(i.tna==null?'':e(String(Math.round(Number(i.tna)*10000)/100).replace('.',',')))+'"></label>'
@@ -3644,6 +3748,7 @@ function fundCompute(cfg, movs){
     if(falla){ root.innerHTML=h+'<div class="tools"><p class="danger">No se pudo abrir el libro del fondo: '+e(falla)+'</p><div class="actions"><button type="button" class="plain" data-act="recargar">Reintentar</button></div></div></section>'; return; }
     const w=trabajo(); let antes=null, despues=null, err='';
     try{ antes=fundCompute(cfg,movs); despues=fundCompute(w.cfg,w.movs); if((w.cfg.inst||[]).some(i=>Number(i.val)<0)) err='El efectivo de la cartera quedaría negativo. Revisá los montos o cargá la valuación.'; }catch(x){ err=x.message||String(x); }
+    if(w.mal) err=w.mal;
     const pub=window.DATA&&window.DATA.kpi, desfase=antes&&pub&&(antes.kpi.capital!==pub.capital||antes.kpi.valor!==pub.valor||antes.kpi.ganancia!==pub.ganancia);
     const pubN=((window.DATA&&window.DATA.part)||[]).map(p=>p.n), suman=(cfg.nombres||[]).filter(n=>!pubN.includes(n)), salen=pubN.filter(n=>!(cfg.nombres||[]).includes(n)), nDif=suman.length+salen.length;   /* asistencia-2411 */
     const evK=d=>((d&&d.evol)||[]).map(x=>[x.m,x.cap,x.ap,x.ret||0].join()).join('|'), evDif=!!antes&&evK(antes)!==evK(window.DATA);
@@ -3651,23 +3756,31 @@ function fundCompute(cfg, movs){
     /* 1 · cargar movimiento */
     h+='<details class="tools" open><summary>Cargar movimiento</summary><div><form id="fa-form" autocomplete="off"><div class="form-grid">'
       +'<label class="field">Fecha<input id="fa-f" type="date" required value="'+hoy()+'"></label>'
-      +'<label class="field">Tipo<select id="fa-t"><option value="ap">Aporte de un compañero</option><option value="col">Colecta · va al fondo común</option><option value="gas">Gasto</option><option value="inv">Inversión (queda en el libro, no cambia cifras)</option></select></label>'
+      +'<label class="field">Tipo<select id="fa-t"><option value="ap">Aporte de un compañero</option><option value="col">Colecta · va al fondo común</option><option value="gas">Gasto</option><option value="inv">Inversión (caución, fondo, etc.)</option></select></label>'
+      +'<label class="field" id="fa-acc-w" hidden>¿Qué hiciste?<select id="fa-acc"><option value="colocar">Invertí: sale del efectivo</option><option value="cobrar">Cobré o rescaté: vuelve al efectivo</option><option value="nota">Solo anotarlo, sin mover la cartera</option></select></label>'
+      +'<label class="field" id="fa-ins-w" hidden>¿Cuál inversión?<select id="fa-ins">'+(w.cfg.inst||[]).filter(q=>!esCaja(q)).map(q=>'<option value="'+e(idInst(q))+'">'+e(q.n+' · '+pesos(Number(q.val)))+'</option>').join('')+'</select></label>'
       +'<label class="field" id="fa-who-w">Compañero<select id="fa-who">'+cfg.nombres.map(n=>'<option>'+e(n)+'</option>').join('')+'</select></label>'
       +'<label class="field" id="fa-c-w" hidden><span id="fa-c-l">Concepto</span><input id="fa-c" maxlength="120"></label>'
-      +'<label class="field">Monto en pesos<input id="fa-m" inputmode="decimal" placeholder="20.000,00" required></label>'
+      +'<label class="field"><span id="fa-m-l">Monto en pesos</span><input id="fa-m" inputmode="decimal" placeholder="20.000,00" required></label>'
       +'<label class="field" id="fa-est-w">Estado<select id="fa-est"><option value="sin">Sin invertir</option><option value="inv">Invertido desde una fecha</option></select></label>'
       +'<label class="field" id="fa-inv-w" hidden>Invertido desde<input id="fa-inv" type="date"></label>'
+      +'<label class="field" id="fa-tna-w" hidden>TNA % (si tiene)<input id="fa-tna" inputmode="decimal" placeholder="24"></label>'
+      +'<label class="field" id="fa-ven-w" hidden>Vence el (si tiene)<input id="fa-ven" type="date"></label>'
       +'<label class="field" id="fa-d-w" hidden>Detalle (opcional)<input id="fa-d" maxlength="160"></label>'
       +'</div><label class="field" id="fa-col-w" hidden><span><input type="checkbox" id="fa-col" checked> Sumarlo a la lista de la colecta'+(colecta&&colecta.gasto_concepto?' ('+e(colecta.gasto_concepto)+')':'')+'</span></label>'
+      +'<label class="field" id="fa-tot-w" hidden><span><input type="checkbox" id="fa-tot" checked> Se cobró todo: la inversión sale de la cartera</span></label>'
+      +'<p class="muted" id="fa-inv-tx" hidden>Efectivo disponible: <b>'+e(pesos(efectivo(w.cfg)))+'</b> · Invertido: <b>'+e(pesos(invertido(w.cfg)))+'</b></p>'
       +'<label class="field" id="fa-caja-w"><span><input type="checkbox" id="fa-caja" checked> La plata ya está en la cuenta: ajustar el efectivo de la cartera por este monto</span></label>'
       +'<div class="actions"><button class="primary">Agregar a los cambios</button></div></form></div></details>';
 
+    const venc=(w.cfg.inst||[]).filter(q=>q.vence&&q.vence<=hoy());   /* inversion-1012 */
+    if(venc.length) h+=venc.map(q=>'<p class="fa-asist"><b>'+e(q.n)+'</b> venció el '+e(dm(q.vence))+'. Cargá el cobro en «Cargar movimiento» → Inversión → «Cobré o rescaté».'+(estim(q)?' Estimado bruto: '+e(pesos(estim(q)))+'; poné lo que acreditó el broker.':'')+'</p>').join('');
     /* 2 · valuación */
     const c=valDraft||w.cfg;
     h+='<details class="tools"'+(cfgNew||valDraft?' open':'')+'><summary>Valuación de la cartera y fecha de corte</summary><div>'
-      +'<p class="muted">Cargá lo que muestra el broker. El valor del fondo es la suma de los instrumentos; la TNA mueve el contador en vivo. El instrumento sin TNA es el efectivo. Si aplicás una valuación, manda sobre los ajustes automáticos de efectivo.</p>'
+      +'<p class="muted">Cargá lo que muestra el broker. El valor del fondo es la suma de los instrumentos; la TNA mueve el contador en vivo. Para invertir o cobrar usá «Cargar movimiento» → Inversión: la plata se mueve sola. Si aplicás una valuación, manda sobre los ajustes automáticos de efectivo.</p>'
       +'<div class="form-grid"><label class="field">Fecha de corte<input id="fa-corte" type="date" value="'+e(c.corte)+'"></label>'
-      +'<label class="field">Cuotas vencidas a esa fecha<input id="fa-meses" type="number" min="1" max="12" value="'+e(c.meses_n)+'"></label></div>'
+      +'<label class="field">Cuotas vencidas a esa fecha<input id="fa-meses" type="number" min="0" max="12" value="'+e(c.meses_n)+'"></label></div>'
       +'<div id="fa-insts">'+(c.inst||[]).map(filaInst).join('')+'</div>'
       +'<div class="actions"><button type="button" class="plain" data-act="inst-add">+ Instrumento</button><button type="button" class="primary" data-act="val-ok">Aplicar a los cambios</button></div></div></details>';
 
@@ -3681,9 +3794,10 @@ function fundCompute(cfg, movs){
         if(pend) sub+=' · cambio sin guardar';
         let act='';
         if(!an&&!x.nuevo){
-          if(abierto&&abierto.seq===x.seq&&abierto.k==='anular') act='<span class="fa-mini"><input id="fa-motivo" maxlength="160" placeholder="Motivo de la anulación">'+(x.t!=='inv'?'<label><input type="checkbox" id="fa-ancaja" checked> Revertir también el efectivo</label>':'')+'<button type="button" class="plain" data-act="anular-ok" data-seq="'+x.seq+'">Anular</button><button type="button" class="plain" data-act="cerrar">No</button></span>';
+          if(abierto&&abierto.seq===x.seq&&abierto.k==='anular') act='<span class="fa-mini"><input id="fa-motivo" maxlength="160" placeholder="Motivo de la anulación">'+(x.t!=='inv'?'<label><input type="checkbox" id="fa-ancaja" checked> Revertir también el efectivo</label>':(w.cfg.inst||[]).some(q=>instDe(x,q))?'<label><input type="checkbox" id="fa-ancaja" checked> Sacarla de la cartera y devolver la plata al efectivo</label>':(w.cfg.aplicados||[]).includes(claveMov(x))?'<small>No cambia la cartera: si hace falta, corregila en «Valuación».</small>':'')+'<button type="button" class="plain" data-act="anular-ok" data-seq="'+x.seq+'">Anular</button><button type="button" class="plain" data-act="cerrar">No</button></span>';
           else if(abierto&&abierto.seq===x.seq&&abierto.k==='inv') act='<span class="fa-mini"><input id="fa-invd" type="date" value="'+e(x.inv_desde||x.f)+'"><button type="button" class="plain" data-act="inv-ok" data-seq="'+x.seq+'">Invertido desde esa fecha</button><button type="button" class="plain" data-act="inv-no" data-seq="'+x.seq+'">Sin invertir</button><button type="button" class="plain" data-act="cerrar">Cerrar</button></span>';
-          else act=(x.t==='ap'?'<button type="button" class="plain" data-act="abrir" data-k="inv" data-seq="'+x.seq+'">Inversión…</button>':'')+'<button type="button" class="plain" data-act="abrir" data-k="anular" data-seq="'+x.seq+'">Anular…</button>';
+          else if(abierto&&abierto.seq===x.seq&&abierto.k==='aplicar') act='<span class="fa-mini"><label>TNA % (si tiene) <input id="fa-aptna" inputmode="decimal" value="'+e(((/(\d+(?:[.,]\d+)?)\s*%/.exec(x.c+' '+(x.d||''))||[])[1])||'')+'"></label><label>Vence el (si tiene) <input id="fa-apven" type="date"></label><button type="button" class="primary" data-act="aplicar-ok" data-seq="'+x.seq+'">Pasar del efectivo a la inversión</button><button type="button" class="plain" data-act="cerrar">No</button></span>';
+          else act=(x.t==='inv'&&!(w.cfg.aplicados||[]).includes(claveMov(x))?'<button type="button" class="plain" data-act="abrir" data-k="aplicar" data-seq="'+x.seq+'">Aplicar a la cartera…</button>':'')+(x.t==='ap'?'<button type="button" class="plain" data-act="abrir" data-k="inv" data-seq="'+x.seq+'">Inversión…</button>':'')+'<button type="button" class="plain" data-act="abrir" data-k="anular" data-seq="'+x.seq+'">Anular…</button>';
         }
         return '<div class="fa-row'+(an?' fa-an':'')+'"><span class="gf">'+e(dm(x.f))+'</span><span class="gc"><b>'+e(x.c)+'</b><br><small>'+e(sub)+'</small></span><span class="gi">'+e(pesos(Number(x.m)))+'</span><span class="fa-act">'+act+'</span></div>';
       }).join('')
@@ -3704,11 +3818,12 @@ function fundCompute(cfg, movs){
         const cambian=despues.part.filter((p,i)=>p.gan!==antes.part[i].gan||p.score!==antes.part[i].score||p.ap!==antes.part[i].ap).length;
         h+='<h3 style="margin:16px 0 6px">Así cambia el fondo</h3><div class="fa-prev"><div class="fa-prow fa-ph"><span></span><span>Hoy</span><span>Al guardar</span></div>'
           +k.map(r=>'<div class="fa-prow"><span>'+r[0]+'</span><span>'+e(pesos(antes.kpi[r[1]]))+'</span><span'+(antes.kpi[r[1]]!==despues.kpi[r[1]]?' class="fa-ch"':'')+'>'+e(pesos(despues.kpi[r[1]]))+'</span></div>').join('')
+          +[['Efectivo disponible',efectivo],['Invertido',invertido]].map(r=>{const p=pesos(r[1](cfg)),q=pesos(r[1](w.cfg));return '<div class="fa-prow"><span>'+r[0]+'</span><span>'+e(p)+'</span><span'+(p!==q?' class="fa-ch"':'')+'>'+e(q)+'</span></div>'}).join('')
           +'<div class="fa-prow"><span>Fecha de corte</span><span>'+e(antes.kpi.corte)+'</span><span'+(antes.kpi.corte!==despues.kpi.corte?' class="fa-ch"':'')+'>'+e(despues.kpi.corte)+'</span></div>'
           +'<div class="fa-prow"><span>Participantes con algún cambio (aporte, ganancia o puntaje)</span><span></span><span'+(cambian?' class="fa-ch"':'')+'>'+cambian+' de '+despues.part.length+'</span></div>'
           +'<div class="fa-prow"><span>Lista de la colecta</span><span></span><span'+(w.colCambia?' class="fa-ch"':'')+'>'+(w.colCambia?(w.colecta.donantes.length+' donantes · recaudado '+e(pesos(w.colecta.recaudado))):'Sin cambios')+'</span></div></div>';
       }
-      if(antes&&despues&&antes.kpi.ganancia!==despues.kpi.ganancia) h+='<p class="muted" style="margin-top:10px">La ganancia acumulada cambia. Es lo esperado si actualizaste la valuación; si solo cargaste aportes, colecta o gastos, revisá el efectivo de la cartera.</p>';
+      if(antes&&despues&&antes.kpi.ganancia!==despues.kpi.ganancia) h+='<p class="muted" style="margin-top:10px">La ganancia acumulada cambia. Es lo esperado si actualizaste la valuación o cobraste una inversión con su interés; si solo cargaste aportes, colecta o gastos, revisá el efectivo de la cartera.</p>';
       h+='<div class="actions" style="margin-top:14px">'+(confirmar
         ?'<span class="muted">Se publica para todos los compañeros. ¿Confirmás?</span><button type="button" class="primary" data-act="guardar-si"'+(guardando?' disabled':'')+'>Sí, guardar y publicar</button><button type="button" class="plain" data-act="guardar-no">No</button>'
         :'<button type="button" class="primary" data-act="guardar"'+(err||desfase?' disabled':'')+'>Guardar y publicar</button><button type="button" class="plain" data-act="descartar">Descartar cambios</button>')+'</div>';
@@ -3725,32 +3840,41 @@ function fundCompute(cfg, movs){
     if(!t) return;
     s('fa-who-w',t==='ap'); s('fa-est-w',t==='ap'); s('fa-inv-w',t==='ap'&&document.getElementById('fa-est').value==='inv');
     s('fa-c-w',t!=='ap'); s('fa-d-w',t!=='ap'); s('fa-col-w',t==='col'&&!!colecta); s('fa-caja-w',t!=='inv');
-    const l=document.getElementById('fa-c-l'); if(l) l.textContent=t==='col'?'Quién aportó (apellido y nombre) o concepto':'Concepto';
+    const ac=document.getElementById('fa-acc').value||'colocar', I=t==='inv', col=I&&ac==='colocar', cob=I&&ac==='cobrar', si=document.getElementById('fa-ins');
+    s('fa-acc-w',I); s('fa-ins-w',cob); s('fa-tot-w',cob); s('fa-tna-w',col); s('fa-ven-w',col); s('fa-inv-tx',I); if(si&&!si.value&&si.options.length) si.selectedIndex=0;
+    const ml=document.getElementById('fa-m-l'); if(ml) ml.textContent=cob?'Monto acreditado (capital + interés)':'Monto en pesos';
+    const l=document.getElementById('fa-c-l'); if(l&&I){ l.textContent=cob?'Concepto (opcional)':'Concepto (ej.: Caución a 12 días)'; return; } if(l) l.textContent=t==='col'?'Quién aportó (apellido y nombre) o concepto':'Concepto';
   }
   const decir=(t,ok)=>{aviso=t||'';avisoOk=!!ok;};
 
   /* ---------- acciones ---------- */
   root.addEventListener('change',ev=>{
-    if(ev.target.id==='fa-t'||ev.target.id==='fa-est') tipoUI();
-    if(ev.target.id==='fa-corte'){ const m=mesesAl(ev.target.value), el=document.getElementById('fa-meses'); if(m&&el) el.value=m; tomarVal(); }
+    if(ev.target.id==='fa-t'||ev.target.id==='fa-est'||ev.target.id==='fa-acc') tipoUI();
+    if(ev.target.id==='fa-corte'){ const m=mesesAl(ev.target.value), el=document.getElementById('fa-meses'); if(m!=null&&el) el.value=m; tomarVal(); }
   });
   const tomarVal=()=>{ const co=document.getElementById('fa-corte'); if(co) valDraft={corte:co.value,meses_n:document.getElementById('fa-meses').value,inst:leerInsts()}; };
   root.addEventListener('input',ev=>{ if(ev.target.id==='fa-corte'||ev.target.id==='fa-meses'||ev.target.closest('.fa-inst')) tomarVal(); });
   root.addEventListener('submit',ev=>{
     if(ev.target.id!=='fa-form') return; ev.preventDefault();
     const g=id=>document.getElementById(id), t=g('fa-t').value, f=g('fa-f').value, m=num(g('fa-m').value);
-    const c=t==='ap'?g('fa-who').value:g('fa-c').value.trim();
+    let c=t==='ap'?g('fa-who').value:g('fa-c').value.trim();
+    const acc=t==='inv'?g('fa-acc').value:null, ex={};   /* inversion-1012 */
+    if(acc&&acc!=='nota'&&cfgNew){ decir(CON_VAL); return pintar(); }
+    if(acc==='cobrar'){ if(!g('fa-ins').value){ decir('No hay inversiones en la cartera para cobrar.'); return pintar(); } ex.inst=g('fa-ins').value; ex.total=g('fa-tot').checked; if(!c) c='Cobro · '+ex.inst.split('|')[0]; }
+    if(acc==='colocar'){ const tx=g('fa-tna').value.trim().replace('%',''), tn=tx?num(tx)/100:null; if(tn!==null&&!(tn>0&&tn<10)){ decir('Revisá la TNA. Ejemplo: 24'); return pintar(); } ex.tna=tn; ex.vence=g('fa-ven').value||null; if(ex.vence&&ex.vence<f){ decir('El vencimiento no puede ser anterior a la fecha de la inversión.'); return pintar(); } }
     if(!/^\d{4}-\d{2}-\d{2}$/.test(f)){ decir('Falta la fecha.'); return pintar(); }
     if(!c){ decir('Falta '+(t==='col'?'quién aportó o el concepto.':'el concepto.')); return pintar(); }
     if(!(m>0)){ decir('El monto tiene que ser mayor que cero. Ejemplo: 20.000,00'); return pintar(); }
     let inv=null; if(t==='ap'&&g('fa-est').value==='inv'){ inv=g('fa-inv').value||f; }
-    ops.push({op:'add',f:f,t:t,c:c,d:t==='ap'?null:(g('fa-d').value.trim()||null),m:Math.round(m*100)/100,inv_desde:inv,colecta:t==='col'&&!!colecta&&g('fa-col').checked,caja:t!=='inv'&&g('fa-caja').checked});
-    g('fa-m').value=''; g('fa-c').value=''; g('fa-d').value=''; confirmar=false; decir('Agregado a los cambios. Revisá la vista previa y guardá.',true); pintar();
+    if(acc) ex.acc=acc;
+    if(acc==='colocar'&&m>efectivo(trabajo().cfg)+.005){ decir('No alcanza el efectivo: hay '+pesos(efectivo(trabajo().cfg))+' disponible.'); return pintar(); }
+    ops.push(Object.assign(ex,{op:'add',f:f,t:t,c:c,d:t==='ap'?null:(g('fa-d').value.trim()||(acc==='colocar'&&(ex.tna!=null||ex.vence)?detInv(ex.tna,ex.vence):null)),m:Math.round(m*100)/100,inv_desde:inv,colecta:t==='col'&&!!colecta&&g('fa-col').checked,caja:t!=='inv'&&g('fa-caja').checked}));
+    g('fa-tna').value=''; g('fa-ven').value=''; g('fa-m').value=''; g('fa-c').value=''; g('fa-d').value=''; confirmar=false; decir('Agregado a los cambios. Revisá la vista previa y guardá.',true); pintar();
     const p=document.getElementById('fa-pend'); if(p&&p.scrollIntoView) p.scrollIntoView({block:'nearest'});
   });
   function leerInsts(){
     return [...root.querySelectorAll('.fa-inst')].map(r=>{const v=k=>r.querySelector('[data-i="'+k+'"]').value.trim(); const tna=v('tna')===''?null:num(v('tna'))/100, val=num(v('val')), costo=v('costo')===''?val:num(v('costo'));
-      return {n:v('n'),t:v('t'),costo:costo,val:val,tna:tna,src:null};});
+      return Object.assign({n:v('n'),t:v('t'),costo:costo,val:val,tna:tna,src:null},JSON.parse(r.dataset.x||'{}'));});
   }
   root.addEventListener('click',async ev=>{
     const b=ev.target.closest('[data-act]'); if(!b) return; const a=b.dataset.act, seq=Number(b.dataset.seq);
@@ -3759,6 +3883,10 @@ function fundCompute(cfg, movs){
     if(a==='ver'){ verTodo=!verTodo; }
     else if(a==='abrir'){ abierto={seq:seq,k:b.dataset.k}; }
     else if(a==='cerrar'){ abierto=null; }
+    else if(a==='aplicar-ok'){ const x=movs.find(y=>y.seq===seq), tx=document.getElementById('fa-aptna').value.trim().replace('%',''), tn=tx?num(tx)/100:null, ve=document.getElementById('fa-apven').value||null, hay=efectivo(trabajo().cfg);
+      if(cfgNew) decir(CON_VAL); else if(tn!==null&&!(tn>0&&tn<10)) decir('Revisá la TNA. Ejemplo: 24'); else if(ve&&ve<String(x.f).slice(0,10)) decir('El vencimiento no puede ser anterior a la fecha de la inversión.');
+      else if(Number(x.m)>hay+.005) decir('No alcanza el efectivo: hay '+pesos(hay)+' disponible.');
+      else{ ops=ops.filter(o=>o.seq!==seq); ops.push({op:'aplicar',seq:seq,tna:tn,vence:ve}); abierto=null; confirmar=false; decir('Agregado a los cambios. Revisá la vista previa y guardá.',true); } }
     else if(a==='anular-ok'){ const mo=(document.getElementById('fa-motivo').value||'').trim(); if(!mo){ decir('Escribí el motivo de la anulación.'); }else{ ops=ops.filter(o=>o.seq!==seq); ops.push({op:'anular',seq:seq,motivo:mo,caja:!!(document.getElementById('fa-ancaja')||{}).checked}); abierto=null; confirmar=false; } }
     else if(a==='inv-ok'||a==='inv-no'){ const d=a==='inv-ok'?document.getElementById('fa-invd').value:null; if(a==='inv-ok'&&!d){ decir('Elegí la fecha desde la que está invertido.'); }else{ ops=ops.filter(o=>!(o.op==='invertir'&&o.seq===seq)); ops.push({op:'invertir',seq:seq,inv_desde:d}); abierto=null; confirmar=false; } }
     else if(a==='op-del'){ ops.splice(Number(b.dataset.i),1); confirmar=false; }
@@ -3766,9 +3894,9 @@ function fundCompute(cfg, movs){
       document.getElementById('fa-insts').innerHTML=l.map(filaInst).join(''); tomarVal(); return; }
     else if(a==='val-ok'){ const l=leerInsts(), co=document.getElementById('fa-corte').value, me=Number(document.getElementById('fa-meses').value);
       if(!/^\d{4}-\d{2}-\d{2}$/.test(co)) decir('Falta la fecha de corte.');
-      else if(!(me>=1&&me<=12&&Math.floor(me)===me)) decir('Las cuotas vencidas van de 1 a 12.');
+      else if(document.getElementById('fa-meses').value===''||!(me>=0&&me<=12&&Math.floor(me)===me)) decir('Las cuotas vencidas van de 0 a 12.');
       else if(!l.length||l.some(i=>!i.n||!(i.val>=0)||isNaN(i.costo)||(i.tna!==null&&isNaN(i.tna)))) decir('Revisá los instrumentos: cada uno necesita nombre y valor.');
-      else{ cfgNew=Object.assign({},cfg,{corte:co,meses_n:me,inst:l}); valDraft=null; confirmar=false; decir('Valuación agregada a los cambios.',true); } }
+      else{ const apl=trabajo().cfg.aplicados; cfgNew=Object.assign({},cfg,apl?{aplicados:apl}:{},{corte:co,meses_n:me,inst:l}); valDraft=null; confirmar=false; decir('Valuación agregada a los cambios.',true); } }
     else if(a==='val-del'){ cfgNew=null; valDraft=null; confirmar=false; }
     else if(a==='descartar'){ ops=[]; cfgNew=null; valDraft=null; abierto=null; confirmar=false; }
     else if(a==='guardar'){ confirmar=true; }
@@ -3777,7 +3905,7 @@ function fundCompute(cfg, movs){
       if(guardando) return; guardando=true; pintar();
       try{
         const w=trabajo(), data=fundCompute(w.cfg,w.movs);
-        await req('rpc/admin_fund_apply',{method:'POST',body:JSON.stringify({p_ops:ops,p_data:data,p_colecta:w.colCambia?w.colecta:null,p_cfg:w.cfgCambia?w.cfg:null,p_expect:stamp})});
+        await req('rpc/admin_fund_apply',{method:'POST',body:JSON.stringify({p_ops:ops.filter(o=>o.op!=='aplicar'),p_data:data,p_colecta:w.colCambia?w.colecta:null,p_cfg:w.cfgCambia?w.cfg:null,p_expect:stamp})});
         guardando=false; ops=[]; cfgNew=null; confirmar=false; decir('Guardado y publicado. Recargando la página…',true); pintar();
         setTimeout(()=>location.reload(),1400); return;
       }catch(x){ guardando=false; confirmar=false; decir('No se guardó: '+(x.message||x)); }
@@ -4448,5 +4576,8 @@ body:not(.locked) .kpis .kpi{margin:0;height:auto;align-self:stretch}
   m.addEventListener('click',function(){cargar();vivir()});
   esperar(5000);
 })();</script>
+<style id="inversion-1012">#fondo-admin .fa-row{grid-template-columns:112px minmax(0,1fr) auto}
+@media(max-width:560px){#fondo-admin .fa-row{grid-template-columns:minmax(0,1fr) auto}#fondo-admin .fa-row .gf{grid-column:1;grid-row:1}#fondo-admin .fa-row .gi{grid-column:2;grid-row:1;text-align:right}#fondo-admin .fa-row .gc,#fondo-admin .fa-row .fa-act{grid-column:1/-1}}
+#fondo-admin .fa-mini label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1 1 160px}</style>
 </body>
 </html>
