@@ -3672,7 +3672,7 @@ function fundCompute(cfg, movs){
     const Ci=SBI?FC*BIi/SBI:0, val=a+Ci+Fi, pct=ganancia?Fi/ganancia:0;
     const R=atr[n].length?sum(atr[n].map(q=>q[0]*q[1]))/sum(atr[n].map(q=>q[0])):0;
     const bt=J>=MES?cfg.base+Math.min(cfg.tope,(M/cfg.adel_meses)*cfg.tope):cfg.base*J/MES;
-    const score=rup(Math.max(0,Math.min(1000,bt-Math.min(cfg.pmax,Math.max(0,R)*cfg.pdia))));
+    const score=a>0?rup(Math.max(0,Math.min(1000,bt-Math.min(cfg.pmax,Math.max(0,R)*cfg.pdia)))):0;   /* sinpago-2212: 0 hasta el primer pago */
     return {n:n,ap:r0(a),val:r0(val),gan:r0(Fi),pct:rn(pct,4),cob:rn(J,1),mora:r0(mora),adel:r0(M),punt:rn(punt(n),1),score:score,cat:cat(score)};
   });
   const totpct=sum(part.map(p=>p.pct))||1;
