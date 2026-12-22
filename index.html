@@ -1735,7 +1735,7 @@ const $=id=>document.getElementById(id);
 })();
 $('k-ganancia').textContent='+'+money(DATA.kpi.ganancia);
 $('k-rend').textContent='+'+pct(DATA.kpi.rend);
-$('k-tna').textContent='+'+pct(DATA.kpi.tna);
+$('k-tna').textContent=(DATA.kpi.tna<0?'−':'+')+pct(Math.abs(DATA.kpi.tna));   /* tna-2212: signo correcto */
 $('k-aportes').textContent=money(DATA.kpi.aportes);
 const _gastos_total=(DATA.gastos||[]).reduce((a,g)=>a+g.imp,0); $('k-gastado').textContent='-'+money(_gastos_total);
 if(DATA.kpi.corte && $('ashint-date')) $('ashint-date').textContent=DATA.kpi.corte;
@@ -3627,7 +3627,7 @@ function fundCompute(cfg, movs){
   const rn=(x,n)=>Number(Number(x).toFixed(n));
   const rup=x=>x>=0?Math.floor(x+0.5):-Math.floor(-x+0.5);
   const NAMES=cfg.nombres, COMP=cfg.comprometido, VTO=cfg.dia_vto, FC=cfg.fondo_comun, MES=cfg.meses_n;
-  const HOY=D(cfg.corte), INI=D(cfg.inicio), hd=new Date(HOY), hy=hd.getUTCFullYear(), hm=hd.getUTCMonth()+1;
+  const act0=movs.filter(x=>!x.anulado_at), HOY=act0.reduce((h,x)=>Math.max(h,D(x.f)),D(cfg.corte)), INI=D(cfg.inicio), hd=new Date(HOY)   /* corte-2212: el corte nunca queda antes del último movimiento */, hy=hd.getUTCFullYear(), hm=hd.getUTCMonth()+1;
   const i0=new Date(INI), y0i=i0.getUTCFullYear(), m0i=i0.getUTCMonth()+1;   /* gestion-2411: inicio en cualquier mes */
   const act=movs.filter(x=>!x.anulado_at).slice().sort((a,b)=>a.seq-b.seq);
   const tx=act.filter(x=>x.t==='ap'), gas=act.filter(x=>x.t==='gas'), otros=act.filter(x=>x.t==='col'||x.t==='inv');
@@ -3682,7 +3682,7 @@ function fundCompute(cfg, movs){
   const dmy=f=>{const p=String(f).slice(0,10).split('-');return p[2]+'/'+p[1]+'/'+p[0]};
   const ultimo=ult?{n:ult.c,m:r0(Number(ult.m)),f:dmy(ult.f)}:null;
   const kpi={capital:capital,valor:rn(valor,2),ganancia:ganancia,rend:capital?rn(ganancia/capital,6):0,tna:WTOT?rn(ganancia/WTOT*365,6):0,
-    aportantes:NAMES.filter(n=>ap[n]>0).length,total:NAMES.length,aportes:SB,comun:FC,corte:dmy(cfg.corte),gastos:GT,cuota:COMP,vto:VTO,inicio:String(cfg.inicio).slice(0,10),meses:MES};
+    aportantes:NAMES.filter(n=>ap[n]>0).length,total:NAMES.length,aportes:SB,comun:FC,corte:dmy(new Date(HOY).toISOString()),gastos:GT,cuota:COMP,vto:VTO,inicio:String(cfg.inicio).slice(0,10),meses:MES};
   const ORD={inv:0,col:1,gas:2,ap:3};
   const lib=tx.map(x=>({f:String(x.f).slice(0,10),t:'ap',c:x.c,m:rn(x.m,2)}))
     .concat(gas.map(x=>({f:String(x.f).slice(0,10),t:'gas',c:x.c,m:rn(x.m,2)})))
