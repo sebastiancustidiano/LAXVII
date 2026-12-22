@@ -758,6 +758,7 @@ footer{margin-top:26px; text-align:center; font-size:var(--f12,12px); color:var(
       </div>
     </div>
   </section>
+<div id="pg-back" hidden><button type="button" id="pg-volver">‹ Inicio</button><span id="pg-tit"></span></div><nav id="pg-cards" aria-label="Secciones de La XVII"><a class="pg-card pg-c-fotos" href="#fotos"><span class="pg-ic" aria-hidden="true">📸</span><span class="pg-tx"><b>Fotos</b><small>El álbum de la promo</small></span><span class="pg-go" aria-hidden="true">›</span></a><a class="pg-card pg-c-companeros" href="#companeros"><span class="pg-ic" aria-hidden="true">👥</span><span class="pg-tx"><b>Compañeros</b><small>Fichas y contactos</small></span><span class="pg-go" aria-hidden="true">›</span></a><a class="pg-card pg-c-historias" href="#historias"><span class="pg-ic" aria-hidden="true">📜</span><span class="pg-tx"><b>Recuerdos</b><small>Historias que nos unen</small></span><span class="pg-go" aria-hidden="true">›</span></a><a class="pg-card pg-c-cumples" href="#cumples"><span class="pg-ic" aria-hidden="true">🎂</span><span class="pg-tx"><b>Cumpleaños</b><small>Que no falte el saludo</small></span><span class="pg-go" aria-hidden="true">›</span></a><a class="pg-card pg-c-recorrido" href="#recorrido"><span class="pg-ic" aria-hidden="true">⚓</span><span class="pg-tx"><b>Recorrido</b><small>Volver a caminar el Liceo</small></span><span class="pg-go" aria-hidden="true">›</span></a><a class="pg-card pg-c-memoria" href="#memoria"><span class="pg-ic" aria-hidden="true">🕯️</span><span class="pg-tx"><b>En memoria</b><small>Los que ya no están</small></span><span class="pg-go" aria-hidden="true">›</span></a><a class="pg-card pg-c-fondo" href="#fondo"><span class="pg-ic" aria-hidden="true">💰</span><span class="pg-tx"><b>Fondo</b><small>Cuentas claras</small></span><span class="pg-go" aria-hidden="true">›</span></a><a class="pg-card pg-c-gestion" href="#gestion"><span class="pg-ic" aria-hidden="true">⚙️</span><span class="pg-tx"><b>Gestionar</b><small>Solo administrador</small></span><span class="pg-go" aria-hidden="true">›</span></a></nav>
 <section class="rsvp" id="rsvp" aria-label="Confirmación de asistencia">
   <button type="button" class="rsvp-btn" id="rsvp-open"><span class="rsvp-t">✋ Confirmá tu asistencia a la reunión</span><span class="rsvp-n" id="rsvp-count">… confirmados</span></button>
 </section>
@@ -3640,7 +3641,7 @@ function fundCompute(cfg, movs){
   });
   const sum=a=>a.reduce((s,v)=>s+v,0);
   const SB=rn(sum(NAMES.map(n=>ap[n])),2), SBI=sum(NAMES.map(n=>BI[n]));
-  const PCOM=FC*days(HOY,INI), WTOT=sum(NAMES.map(n=>peso[n]))+PCOM;
+  const I0=act.filter(x=>x.t==='inv').map(x=>D(x.f)).concat([INI]).reduce((a,b)=>Math.min(a,b)), PCOM=FC*Math.max(0,days(HOY,Math.min(INI,I0))),   /* evol-2212: saldo inicial desde la 1.ª inversión */ WTOT=sum(NAMES.map(n=>peso[n]))+PCOM;
   const capital=rn(SB+FC+COLECTIVO,2), valor=INSTR_TOTAL, ganancia=rn(valor+GT-capital,2);
   const punt=n=>{
     const p=pays[n].filter(q=>q[1]>0);
@@ -3667,8 +3668,9 @@ function fundCompute(cfg, movs){
   tx.forEach(x=>{pm[ym(x.f)]=(pm[ym(x.f)]||0)+Number(x.m)});
   G.forEach(g=>{gm[ym(g.f)]=(gm[ym(g.f)]||0)+g.imp});
   const evol=[]; let acc=FC;
-  const multi=y0i!==hy;
-  for(let y=y0i,mm=m0i;y<hy||(y===hy&&mm<=hm);mm===12?(y++,mm=1):mm++){const k=y+'-'+mm,a=pm[k]||0,r=gm[k]||0;acc+=a-r;evol.push({m:AB[mm-1]+(multi?' '+String(y).slice(2):''),cap:r0(acc),ap:r0(a),ret:r0(r)})}
+  const multi=y0i!==(HOY<INI?y0i:hy);
+  const ey=HOY<INI?y0i:hy, em=HOY<INI?m0i:hm;   /* evol-2212: como mínimo el primer mes */
+  for(let y=y0i,mm=m0i;y<ey||(y===ey&&mm<=em);mm===12?(y++,mm=1):mm++){const k=y+'-'+mm,a=pm[k]||0,r=gm[k]||0;acc+=a-r;evol.push({m:AB[mm-1]+(multi?' '+String(y).slice(2):''),cap:r0(acc),ap:r0(a),ret:r0(r)})}
   let ult=null; tx.forEach(x=>{if(!ult||D(x.f)>D(ult.f))ult=x});
   const dmy=f=>{const p=String(f).slice(0,10).split('-');return p[2]+'/'+p[1]+'/'+p[0]};
   const ultimo=ult?{n:ult.c,m:r0(Number(ult.m)),f:dmy(ult.f)}:null;
@@ -3777,6 +3779,7 @@ function fundCompute(cfg, movs){
     const pub=window.DATA&&window.DATA.kpi, desfase=antes&&pub&&(antes.kpi.capital!==pub.capital||antes.kpi.valor!==pub.valor||antes.kpi.ganancia!==pub.ganancia);
     const pubN=((window.DATA&&window.DATA.part)||[]).map(p=>p.n), suman=(cfg.nombres||[]).filter(n=>!pubN.includes(n)), salen=pubN.filter(n=>!(cfg.nombres||[]).includes(n)), nDif=suman.length+salen.length;   /* asistencia-2411 */
     const evK=d=>((d&&d.evol)||[]).map(x=>[x.m,x.cap,x.ap,x.ret||0].join()).join('|'), evDif=!!antes&&evK(antes)!==evK(window.DATA);
+    const pK=d=>((d&&d.part)||[]).map(x=>x.n+':'+x.gan).join('|')+'|'+(d&&d.kpi&&d.kpi.tna), partDif=!!antes&&pK(antes)!==pK(window.DATA);   /* evol-2212 */
 
     /* 1 · cargar movimiento */
     h+='<details class="tools" open><summary>Cargar movimiento</summary><div><form id="fa-form" autocomplete="off"><div class="form-grid">'
@@ -3803,7 +3806,7 @@ function fundCompute(cfg, movs){
     /* 2 · valuación */
     const c=valDraft||w.cfg;
     h+='<details class="tools"'+(cfgNew||valDraft?' open':'')+'><summary>Valuación de la cartera y fecha de corte</summary><div>'
-      +'<p class="muted">Cargá lo que muestra el broker. El valor del fondo es la suma de los instrumentos; la TNA mueve el contador en vivo. Para invertir o cobrar usá «Cargar movimiento» → Inversión: la plata se mueve sola. Si aplicás una valuación, manda sobre los ajustes automáticos de efectivo.</p>'
+      +'<p class="muted">Cargá lo que muestra el broker. El valor del fondo es la suma de los instrumentos; la TNA se usa para la tasa ponderada y la TIR. Para invertir o cobrar usá «Cargar movimiento» → Inversión: la plata se mueve sola. Si aplicás una valuación, manda sobre los ajustes automáticos de efectivo.</p>'
       +'<div class="form-grid"><label class="field">Fecha de corte<input id="fa-corte" type="date" value="'+e(c.corte)+'"></label>'
       +'<label class="field">Cuotas vencidas a esa fecha<input id="fa-meses" type="number" min="0" max="12" value="'+e(c.meses_n)+'"></label></div>'
       +'<div id="fa-insts">'+(c.inst||[]).map(filaInst).join('')+'</div>'
@@ -3833,8 +3836,9 @@ function fundCompute(cfg, movs){
     if(desfase) h+='<p class="danger">Atención: las cifras publicadas no coinciden con las del libro. No guardes hasta revisarlo.</p>';
     if(err) h+='<p class="danger">'+e(err)+'</p>';
     if(nDif) h+='<p class="fa-asist">La lista de aportantes cambió por la asistencia'+(suman.length?' · se suman: <b>'+e(suman.join(', '))+'</b>':'')+(salen.length?' · salen: <b>'+e(salen.join(', '))+'</b>':'')+'. Guardá para publicar las cifras con la lista nueva.</p>';
-    if(evDif) h+='<p class="fa-asist">El gráfico «Evolución del capital» se recalculó: suma al primer mes lo cobrado antes del inicio de la gestión. Guardá para publicarlo; las demás cifras no cambian.</p>';
-    if(!ops.length&&!cfgNew&&!nDif&&!evDif) h+='<p class="muted">No hay cambios pendientes.</p>';
+    if(evDif) h+='<p class="fa-asist">El gráfico «Evolución del capital» se recalculó: suma al primer mes lo cobrado antes del inicio de la gestión. Guardá para publicarlo.</p>';
+    if(partDif) h+='<p class="fa-asist">El reparto de la ganancia y la TNA se recalcularon: el saldo inicial cuenta desde la primera inversión de la gestión. Guardá para publicarlo; el capital, el valor y la ganancia total no cambian.</p>';
+    if(!ops.length&&!cfgNew&&!nDif&&!evDif&&!partDif) h+='<p class="muted">No hay cambios pendientes.</p>';
     else{
       h+=ops.map((o,i)=>'<div class="fa-op"><span>'+e(textoOp(o))+'</span><button type="button" class="plain" data-act="op-del" data-i="'+i+'" aria-label="Quitar este cambio">Quitar</button></div>').join('');
       if(cfgNew) h+='<div class="fa-op"><span>Nueva valuación · corte '+e(dm(cfgNew.corte))+' · '+e(cfgNew.meses_n)+' cuotas vencidas · cartera '+e(pesos((cfgNew.inst||[]).reduce((s,i)=>s+Number(i.val),0)))+'</span><button type="button" class="plain" data-act="val-del">Quitar</button></div>';
@@ -4444,7 +4448,7 @@ body.cb-open #cb-panel{display:flex}
   const ACT={
     rsvp:()=>later(()=>{const b=$('rsvp-open');if(b){(location.hash==='#companeros'||location.hash==='#ficha-box')&&(location.hash='#inicio');b.click()}}),
     maps:()=>{const u=(window.REUNION||{}).maps_url;if(u&&/^https:\/\//.test(u))window.open(u,'_blank','noopener')},
-    deuda:()=>later(()=>{if(location.hash==='#companeros'||location.hash==='#ficha-box')location.hash='#fondo';const b=$('btn-deuda');if(b)b.click();
+    deuda:()=>later(()=>{if(location.hash!=='#fondo')location.hash='#fondo';const b=$('btn-deuda');if(b)b.click();
       const p=yo(),sel=$('dz-who');if(p&&sel){const o=[...sel.options].find(o=>fold(o.textContent)===fold(p.n));if(o){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}}),
     fondo:()=>goHash('#fondo'),
     rendicion:()=>goHash('#fondo',()=>{const e=document.querySelector('#fondo ~ * .gastos, #gastos, [id*="rendic"]');if(e)e.scrollIntoView({block:'start'})}),
@@ -4626,5 +4630,75 @@ body:has(#pwa-bar:not([hidden])) #fa-barra{bottom:calc(84px + env(safe-area-inse
 .k-cmp .k-tot{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:4px 0;font-weight:700}.k-cmp .k-sep{border-top:1px dashed var(--line);margin-top:4px;padding-top:8px}.k-cmp .k-dif{font-weight:700}.k-cmp p{margin:8px 0 0;font-size:14px;line-height:1.4;text-align:left;opacity:.9}
 @media(min-width:700px){.kpis.con-cmp{grid-template-columns:repeat(3,minmax(0,1fr))!important}.kpis.con-cmp .hero{grid-column:1/-1!important;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto auto 1fr;column-gap:40px;align-items:start}
 .kpis.con-cmp .hero>*{grid-column:1}.kpis.con-cmp .hero>.k-cmp{grid-column:2;grid-row:1/-1;margin:0;border-top:0;padding-top:0;max-width:none}}</style>
+<script id="nav-1112">(function(){
+ var PAG={'inicio':['.wrap>header.hero:not(#portal)','.wrap>.countdown','#rsvp','#pg-cards','.wrap>.welcome','#urbanidad','#juntada'],'fotos':['#fotos'],'companeros':['#companeros'],'historias':['#historias'],'cumples':['#cumples'],'recorrido':['#recorrido'],'memoria':['#memoria'],'fondo':['#fondo','#view-main','#view-rank','#view-deuda','#fondo-admin-root','#gest-cierre'],'gestion':['#management','#fl-admin','#perm-admin']},TIT={'inicio':'Inicio','fotos':'Fotos','companeros':'Compañeros','historias':'Recuerdos','cumples':'Cumpleaños','recorrido':'Recorrido','memoria':'En memoria','fondo':'Fondo','gestion':'Gestionar'},PERM={'fotos':'no-fotos','companeros':'no-companeros','historias':'no-historias','cumples':'no-cumples','recorrido':'no-recorrido','memoria':'no-companeros','fondo':'no-fondo'},b=document.body,pila=[],n=0;   /* pila[n] = ancla de cada paso del historial de esta pestaña */
+ try{pila=JSON.parse(sessionStorage.getItem('pg-pila')||'[]')}catch(e){}
+ function pagDe(h){var id=String(h||'').replace(/^#/,'');if(!id||id==='inicio')return'inicio';if(PAG[id])return id;
+  var e=null;try{e=document.getElementById(decodeURIComponent(id))}catch(x){}if(!e)return'inicio';
+  for(var p in PAG)for(var i=0;i<PAG[p].length;i++){var q=document.querySelector(PAG[p][i]);if(q&&(q===e||q.contains(e)))return p}return'inicio'}
+ window.PAGINA=function(){return b.dataset.pg||'inicio'};
+ var aviso=null;function avisar(t){if(!aviso){aviso=document.createElement('div');aviso.id='pg-aviso';aviso.setAttribute('role','status');document.body.appendChild(aviso)}aviso.textContent=t;aviso.className='on';clearTimeout(aviso.t);aviso.t=setTimeout(function(){aviso.className=''},6000)}
+ function mostrar(primera){var h=location.hash,p=pagDe(h),ant=b.dataset.pg;
+  if(PERM[p]&&b.classList.contains(PERM[p])||p==='gestion'&&!b.classList.contains('is-admin')){p='inicio'}
+  if(ant==='fondo'&&p!=='fondo'&&document.getElementById('fa-barra')&&document.querySelector('#fa-barra [data-act="guardar"],#fa-barra [data-act="guardar-si"]'))avisar('Tenés cambios del fondo sin guardar. Quedan en la pantalla Fondo hasta que los guardes.');
+  b.dataset.pg=p;document.getElementById('pg-back').hidden=p==='inicio';document.getElementById('pg-tit').textContent=p==='inicio'?'':TIT[p];
+  document.querySelectorAll('.nav-links a').forEach(function(a){var on=pagDe(a.getAttribute('href'))===p;a.classList.toggle('pg-on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');if(on&&a.scrollIntoView&&a.parentNode.scrollWidth>a.parentNode.clientWidth)a.parentNode.scrollLeft=a.offsetLeft-(a.parentNode.clientWidth-a.offsetWidth)/2});
+  if(!primera&&ant!==p||h.replace('#','')===p)window.scrollTo(0,0);
+  if(p==='companeros'&&ant!==p&&window.compAbrir)try{compAbrir(true)}catch(e){}
+  if(ant!==p)setTimeout(function(){try{window.dispatchEvent(new Event('resize'))}catch(e){}},30);
+  var id=h.replace(/^#/,'');if(id&&!PAG[id]&&id!=='inicio')setTimeout(function(){var e=document.getElementById(id);if(e&&e.getClientRects().length)e.scrollIntoView({block:'start'})},60)}
+ function anotar(nuevo){var h=location.hash||'#inicio',st=history.state;
+  if(st&&typeof st.pgi==='number'&&!nuevo)n=st.pgi;else{n=nuevo?n+1:0;pila=pila.slice(0,n);try{history.replaceState({pgi:n},'')}catch(e){}}
+  pila[n]=h;try{sessionStorage.setItem('pg-pila',JSON.stringify(pila))}catch(e){}}
+ function alInicio(){if(b.dataset.pg==='inicio'){window.scrollTo({top:0,behavior:'smooth'});return}
+  for(var i=n-1;i>=0;i--)if(pagDe(pila[i])==='inicio'){history.go(i-n);return}location.hash='#inicio'}
+ window.addEventListener('hashchange',function(){var st=history.state;anotar(!(st&&typeof st.pgi==='number'));mostrar(false)});
+ document.getElementById('pg-volver').addEventListener('click',alInicio);
+ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('.site-brand,.comp-back');if(a){e.preventDefault();alInicio()}},true);
+ (function(){var st=history.state;if(st&&typeof st.pgi==='number'){n=st.pgi;pila[n]=location.hash||'#inicio'}else anotar(false)})();mostrar(true);
+ new MutationObserver(function(){if(!b.classList.contains('locked'))mostrar(true)}).observe(b,{attributes:true,attributeFilter:['class']});
+})();</script>
+<style id="nav-1112">body:not(.locked)[data-pg="inicio"] :is(#fotos,#companeros,#historias,#cumples,#recorrido,#memoria,#fondo,#view-main,#view-rank,#view-deuda,#fondo-admin-root,#gest-cierre,#management,#fl-admin,#perm-admin){display:none!important}
+body:not(.locked)[data-pg="fotos"] :is(.wrap>header.hero:not(#portal),.wrap>.countdown,#rsvp,#pg-cards,.wrap>.welcome,#urbanidad,#juntada,#companeros,#historias,#cumples,#recorrido,#memoria,#fondo,#view-main,#view-rank,#view-deuda,#fondo-admin-root,#gest-cierre,#management,#fl-admin,#perm-admin){display:none!important}
+body:not(.locked)[data-pg="companeros"] :is(.wrap>header.hero:not(#portal),.wrap>.countdown,#rsvp,#pg-cards,.wrap>.welcome,#urbanidad,#juntada,#fotos,#historias,#cumples,#recorrido,#memoria,#fondo,#view-main,#view-rank,#view-deuda,#fondo-admin-root,#gest-cierre,#management,#fl-admin,#perm-admin){display:none!important}
+body:not(.locked)[data-pg="historias"] :is(.wrap>header.hero:not(#portal),.wrap>.countdown,#rsvp,#pg-cards,.wrap>.welcome,#urbanidad,#juntada,#fotos,#companeros,#cumples,#recorrido,#memoria,#fondo,#view-main,#view-rank,#view-deuda,#fondo-admin-root,#gest-cierre,#management,#fl-admin,#perm-admin){display:none!important}
+body:not(.locked)[data-pg="cumples"] :is(.wrap>header.hero:not(#portal),.wrap>.countdown,#rsvp,#pg-cards,.wrap>.welcome,#urbanidad,#juntada,#fotos,#companeros,#historias,#recorrido,#memoria,#fondo,#view-main,#view-rank,#view-deuda,#fondo-admin-root,#gest-cierre,#management,#fl-admin,#perm-admin){display:none!important}
+body:not(.locked)[data-pg="recorrido"] :is(.wrap>header.hero:not(#portal),.wrap>.countdown,#rsvp,#pg-cards,.wrap>.welcome,#urbanidad,#juntada,#fotos,#companeros,#historias,#cumples,#memoria,#fondo,#view-main,#view-rank,#view-deuda,#fondo-admin-root,#gest-cierre,#management,#fl-admin,#perm-admin){display:none!important}
+body:not(.locked)[data-pg="memoria"] :is(.wrap>header.hero:not(#portal),.wrap>.countdown,#rsvp,#pg-cards,.wrap>.welcome,#urbanidad,#juntada,#fotos,#companeros,#historias,#cumples,#recorrido,#fondo,#view-main,#view-rank,#view-deuda,#fondo-admin-root,#gest-cierre,#management,#fl-admin,#perm-admin){display:none!important}
+body:not(.locked)[data-pg="fondo"] :is(.wrap>header.hero:not(#portal),.wrap>.countdown,#rsvp,#pg-cards,.wrap>.welcome,#urbanidad,#juntada,#fotos,#companeros,#historias,#cumples,#recorrido,#memoria,#management,#fl-admin,#perm-admin){display:none!important}
+body:not(.locked)[data-pg="gestion"] :is(.wrap>header.hero:not(#portal),.wrap>.countdown,#rsvp,#pg-cards,.wrap>.welcome,#urbanidad,#juntada,#fotos,#companeros,#historias,#cumples,#recorrido,#memoria,#fondo,#view-main,#view-rank,#view-deuda,#fondo-admin-root,#gest-cierre){display:none!important}
+body.locked #pg-cards,body.locked #pg-back{display:none!important}
+body:not(.locked) .comp-back{display:none!important}
+#pg-back{position:sticky;top:var(--nav-h,64px);z-index:40;display:flex;align-items:center;gap:14px;background:var(--crema,#f6efe2);border-bottom:1px solid rgba(20,48,73,.15);padding:10px 20px;margin:0}
+#pg-back[hidden]{display:none}
+#pg-volver{font:700 16px/1 Montserrat,system-ui,sans-serif;color:#143049;background:#fff;border:2px solid #143049;border-radius:999px;padding:9px 16px;cursor:pointer;min-height:42px}
+#pg-tit{font:400 22px/1.1 'Alfa Slab One',Georgia,serif;color:#143049}
+#pg-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:20px 16px;background:var(--crema,#f6efe2)}
+.pg-card{display:flex;align-items:center;gap:12px;min-height:76px;padding:14px;background:#fff;border:1px solid rgba(20,48,73,.18);border-radius:16px;box-shadow:0 2px 8px rgba(20,48,73,.08);text-decoration:none;color:#143049;transition:transform .12s,box-shadow .12s}
+.pg-card:hover,.pg-card:focus-visible{transform:translateY(-2px);box-shadow:0 6px 16px rgba(20,48,73,.16)}
+.pg-ic{font-size:28px;line-height:1;flex:none}.pg-tx{display:flex;flex-direction:column;min-width:0;flex:1}
+.pg-tx b{font:700 17px/1.2 Montserrat,system-ui,sans-serif}.pg-tx small{font:500 14px/1.3 Montserrat,system-ui,sans-serif;color:#4a5b6b;margin-top:2px}
+.pg-go{font-size:26px;color:#d23a2a;flex:none}
+.pg-c-gestion{border:2px dashed #d23a2a}
+body.no-fotos .pg-c-fotos,body.no-companeros .pg-c-companeros,body.no-historias .pg-c-historias,body.no-cumples .pg-c-cumples,body.no-recorrido .pg-c-recorrido,body.no-companeros .pg-c-memoria,body.no-fondo .pg-c-fondo,body:not(.is-admin) .pg-c-gestion{display:none!important}
+.nav-links a.pg-on{color:#fff!important;background:rgba(255,255,255,.18)!important}
+#pg-aviso{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;pointer-events:none;z-index:900;background:#143049;color:#fff;border-top:3px solid #d23a2a;border-radius:12px;padding:12px 18px;font:600 15px/1.4 Montserrat,system-ui,sans-serif;max-width:min(92vw,520px);transition:.25s}
+#pg-aviso.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:999px){.pg-card{flex-direction:column;align-items:flex-start;gap:6px;min-height:0;padding:14px 14px 16px}.pg-go{display:none}.pg-ic{font-size:30px}.pg-tx b{font-size:17px}.pg-tx small{font-size:14px}}
+@media(max-width:330px){#pg-cards{grid-template-columns:1fr}}
+/* recuadros: que el texto entre en su caja */
+#memoria .empty span{color:#4a5b6b!important;opacity:1!important}
+@media(max-width:600px){
+ body:not(.locked) #gestion.community-section{padding:38px 30px!important}
+ body:not(.locked) #fl-admin{margin-left:14px;margin-right:14px}}
+.fa-inst{grid-template-columns:repeat(3,minmax(0,1fr)) auto!important}.fa-inst>label:nth-child(1),.fa-inst>label:nth-child(2){grid-column:1/-1}
+@media(max-width:600px){.fa-inst{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+html body.pg-comp .wrap>#pg-back:not([hidden]){display:flex!important}
+@media(min-width:1000px){body:not(.locked) #historias{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:32px;align-items:start}
+ #historias>.eyebrow,#historias>h2,#historias>.intro,#historias>h3{grid-column:1/-1}#historias>#story-form{grid-column:1;grid-row:4/span 2;margin:0}
+ #historias>label.field{grid-column:2;grid-row:4}#historias>#story-grid{grid-column:2;grid-row:5}#historias>#sign-form{grid-column:1;grid-row:7;margin:0}#historias>#signatures{grid-column:2;grid-row:7}}
+@media(min-width:600px) and (max-width:999px){#pg-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:24px 24px}}
+@media(min-width:1000px){#pg-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:28px max(24px,calc((100% - 1180px)/2))}#pg-back{padding:12px max(24px,calc((100% - 1180px)/2))}}
+</style>
 </body>
 </html>
