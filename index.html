@@ -859,7 +859,7 @@ footer{margin-top:26px; text-align:center; font-size:var(--f12,12px); color:var(
       <div class="k-sub">+ fondo común <span id="k-comun" class="mono"></span></div>
     </div>
     <div class="kpi">
-      <div class="k-label">Ganancia acumulada</div>
+      <div class="k-label" id="k-ganancia-l">Ganancia acumulada</div>
       <div class="k-val pos" id="k-ganancia"></div>
       <div class="k-sub">Rend. <span class="pos mono" id="k-rend"></span> acum. · TNA <span class="pos mono" id="k-tna"></span></div>
     </div>
@@ -868,6 +868,13 @@ footer{margin-top:26px; text-align:center; font-size:var(--f12,12px); color:var(
       <div class="k-val neg" id="k-gastado"></div>
       <div class="k-sub">Gastos realizados del fondo</div>
     </div>
+  </section>
+
+  <section class="panel" id="panel-hgan" style="margin-bottom:16px;" hidden>
+    <h2>Ganancia acumulada en el tiempo</h2>
+    <p id="hgan-tx" role="status"></p>
+    <div class="chart-wrap" id="hgan"></div>
+    <details id="hgan-det"><summary>Ver los valores</summary><div id="hgan-tab"></div></details>
   </section>
 
   <button class="rank-cta" id="btn-rank" type="button">
@@ -1708,8 +1715,8 @@ const $=id=>document.getElementById(id);
   if(!window.GESTION_ARCHIVO){
     const c=document.createElement('div');c.className='k-cmp';box.closest('.kpis').classList.add('con-cmp');
     c.innerHTML=fila('Recaudado',P((K.capital||0)-(K.comun||0)))+fila('+ Saldo inicial',P(K.comun||0))+(K.gastos?fila('− Gastos',P(K.gastos)):'')+fila('Total puesto',P(puesto),'k-tot')
-      +fila('Cartera hoy',P(base),'','k-hoy')+fila('Ganancia a hoy',S(base-puesto),'','k-dif')+fila('TIR real a hoy','…','k-dif','k-tir')
-      +(ult?fila('Cartera al '+ult.f.split('-').reverse().join('/').replace('/20','/'),P(fin),'k-sep')+fila('Ganancia final',S(fin-puesto))+fila('TIR real final','…','k-dif','k-tirf'):'')
+      +fila('Cartera hoy',P(base),'','k-hoy')+fila('<i id="k-dif-l" style="font-style:normal">Ganancia a hoy</i>',S(base-puesto),'','k-dif')+fila('TIR real a hoy','…','k-dif','k-tir')
+      +(ult?fila('Cartera al '+ult.f.split('-').reverse().join('/').replace('/20','/'),P(fin),'k-sep')+fila(fin-puesto<-.005?'Pérdida final':'Ganancia final',S(fin-puesto))+fila('TIR real final','…','k-dif','k-tirf'):'')
       +'<p>TIR real: tasa efectiva anual entre la plata puesta, desde el día que entró, y el valor de la cartera. '+(I0.length?'El saldo inicial cuenta desde la primera inversión ('+I0[0].slice(0,10).split('-').reverse().join('/')+'). ':'')+(ult?'Los valores al vencimiento son estimados, sin comisiones.':'')+'</p>';
     box.insertAdjacentElement('afterend',c);hoyEl=c.querySelector('#k-hoy');difEl=c.querySelector('#k-dif');
     /* TIR ponderada por dinero */
@@ -1723,7 +1730,7 @@ const $=id=>document.getElementById(id);
     const pinta=()=>{const w=(id,T,V)=>{const q=document.getElementById(id),x=q&&tir(T,V);if(q)q.textContent=x==null?'—':nf2.format(Math.abs(x)<5e-5?0:x*100)+'%'};w('k-tir',loc(Date.now()),act());if(ult)w('k-tirf',iso(ult.f),fin)};
     setTimeout(pinta,0);
   }
-  const show=v=>{box.textContent='$'+nf2.format(v)}, act=()=>{if(VIVO)return now();const h=new Date().setHours(18,0,0,0);return base+FL.reduce((s,x)=>s+Math.max(0,Math.min(h,x.b)-x.a)*x.r,0)}, cmp=()=>{if(hoyEl){const v=act();hoyEl.textContent=P(v);difEl.textContent=S(v-puesto)}};cmp();
+  const show=v=>{box.textContent='$'+nf2.format(v)}, act=()=>{if(VIVO)return now();const h=new Date().setHours(18,0,0,0);return base+FL.reduce((s,x)=>s+Math.max(0,Math.min(h,x.b)-x.a)*x.r,0)}, cmp=()=>{if(hoyEl){const v=act();hoyEl.textContent=P(v);difEl.textContent=S(v-puesto);const n=v-puesto<-.005;document.getElementById('k-dif-l').textContent=n?'Pérdida a hoy':'Ganancia a hoy';difEl.style.setProperty('color',n?'#ff9d92':'',n?'important':'')}};cmp();
   const note=document.createElement('div');note.className='k-live';
   note.textContent=pond>0?((VIVO?'● Estimado en vivo '+desdeTx+' · ':'● ')+'TNA ponderada '+nf2.format(pond*100)+'% ('+nf1.format(inv/base*100)+'% invertido, '+nf1.format(100-inv/base*100)+'% sin invertir)'):'';
   box.insertAdjacentElement('afterend',note);
@@ -1733,8 +1740,10 @@ const $=id=>document.getElementById(id);
   const t1=performance.now(),D=1600;
   (function up(t){const k=Math.min(1,(t-t1)/D),e=1-Math.pow(1-k,3);show(now()*e);if(k<1)requestAnimationFrame(up);else{show(now());if(rate>0)setInterval(()=>{show(now());cmp()},250)}})(t1);
 })();
-$('k-ganancia').textContent='+'+money(DATA.kpi.ganancia);
-$('k-rend').textContent='+'+pct(DATA.kpi.rend);
+/* perdida-2512: signo, rótulo y color según el resultado */
+const sig=(n,tx)=>(n<0?'−':n>0?'+':'')+tx(Math.abs(n)), tono=(id,n)=>{const e=$(id);e.classList.toggle('neg',n<0);e.classList.toggle('pos',n>=0)};
+{const g=Math.round(DATA.kpi.ganancia||0);$('k-ganancia-l').textContent=g<0?'Pérdida acumulada':'Ganancia acumulada';$('k-ganancia').textContent=sig(g,money);tono('k-ganancia',g);tono('k-rend',g);tono('k-tna',g);}
+$('k-rend').textContent=sig(DATA.kpi.rend||0,pct);
 $('k-tna').textContent=(DATA.kpi.tna<0?'−':'+')+pct(Math.abs(DATA.kpi.tna));   /* tna-2212: signo correcto */
 $('k-aportes').textContent=money(DATA.kpi.aportes);
 const _gastos_total=(DATA.gastos||[]).reduce((a,g)=>a+g.imp,0); $('k-gastado').textContent='-'+money(_gastos_total);
@@ -1813,7 +1822,7 @@ if(DATA.kpi.corte && $('ashint-date')) $('ashint-date').textContent=DATA.kpi.cor
   const COLS=[
     {k:'ap',   fmt:p=>money(p.ap)},
     {k:'val',  fmt:p=>money(p.val)},
-    {k:'gan',  fmt:p=>'<span class="early">+'+money(p.gan)+'</span>'},
+    {k:'gan',  fmt:p=>'<span class="'+(p.gan<0?'late':'early')+'">'+sig(p.gan,money)+'</span>'},
     {k:'cob',  fmt:p=>nf1.format(p.cob)},
     {k:'punt', fmt:p=>puntFmt(p.punt)},
     {k:'score',fmt:p=>'<span class="chip '+('c-'+(p.cat||'E')).replace('+','p')+'">'+p.score+'</span>'}
@@ -1959,6 +1968,39 @@ $('inst').innerHTML=INST.map(i=>`
     <div class="inst-meta num" style="text-align:right">${sinRend(i)?'':instGan(i)}${i.tna!=null?' · TNA +'+pct(i.tna)+(i.src==='pub'?'*':''):''}</div>
   </div>`).join('');
 $('inst-total-v').textContent=money(instTotal);
+
+/* perdida-2512: línea de la ganancia acumulada */
+(function(){
+  const K=DATA.kpi||{}, g0=K.ganancia||0, c=String(K.corte||'').split('/').reverse().join('-');
+  let L=(DATA.hgan||[]).slice();
+  if(!L.length){ if(window.GESTION_ARCHIVO) return;
+    const i=(DATA.movs||[]).filter(x=>x.t==='inv').map(x=>x.f).sort()[0]; if(i&&i<c) L=[{f:i,g:0},{f:c,g:g0}]; }
+  else if(L[L.length-1].g!==g0&&c>L[L.length-1].f) L.push({f:c,g:g0});
+  if(L.length<2) return;
+  $('panel-hgan').hidden=false;
+  const T=L.map(p=>Date.parse(p.f+'T00:00:00Z')/864e5), n=L.length, dm=f=>f.split('-').reverse().join('/'), dc=f=>dm(f).slice(0,5);
+  const W=Math.min(1040,Math.max(230,$('hgan').clientWidth||innerWidth-80)), H=240, pt=16, pb=34;
+  const lo=Math.min(0,...L.map(p=>p.g)), hi=Math.max(0,...L.map(p=>p.g)), amp=(hi-lo)||1;
+  const paso=[1,2,2.5,5,10].map(k=>k*Math.pow(10,Math.floor(Math.log10(amp/4)))).find(k=>k>=amp/4), a=Math.floor(lo/paso)*paso, b=Math.max(Math.ceil(hi/paso)*paso,a+paso);
+  const lb=v=>{v=Math.round(v*100)/100;const x=Math.abs(v);return (v<0?'−':'')+'$'+(x>=1e6?nf1.format(x/1e6)+'M':nf0.format(x))};
+  const tk=[];for(let v=a;v<=b+paso/2;v+=paso)tk.push(v);
+  const pl=14+Math.max(...tk.map(v=>lb(v).length))*8.6, pr=16;
+  const X=i=>pl+6+(W-pl-pr-6)*(T[i]-T[0])/(T[n-1]-T[0]), Y=v=>pt+(H-pt-pb)*(b-v)/(b-a), z=Y(0);
+  const li=L.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.g).toFixed(1)).join(' '), ar=li+` L ${X(n-1)} ${z} L ${X(0)} ${z} Z`, col=g=>g<0?'var(--bad)':'var(--good)';
+  const grid=tk.map(v=>{const o=Math.abs(v)<paso/2;return `<line x1="${pl}" y1="${Y(v)}" x2="${W-pr}" y2="${Y(v)}" stroke="${o?'var(--muted)':'var(--line)'}" stroke-width="1"/><text class="axis" x="${pl-8}" y="${Y(v)+4}" text-anchor="end">${lb(o?0:v)}</text>`}).join('');
+  let ult=1e9;const xl=L.map((p,i)=>i).reverse().map(i=>{if(i&&i<n-1&&(X(i)-X(0)<84||X(n-1)-X(i)<84)||ult-X(i)<58)return '';ult=X(i);return `<text class="axis" x="${X(i)}" y="${H-10}" text-anchor="${i===n-1?'end':i?'middle':'start'}">${dc(L[i].f)}</text>`}).join('');
+  const pts=n<=40?L.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.g)}" r="4" fill="${col(p.g)}" stroke="var(--surface)" stroke-width="2"/>`).join(''):'';
+  $('hgan').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ganancia acumulada del fondo: ${L.map(p=>dm(p.f)+' '+sig(p.g,money)).slice(-12).join(', ')}" style="touch-action:pan-y">
+    <defs><clipPath id="hg-p"><rect x="0" y="0" width="${W}" height="${z}"/></clipPath><clipPath id="hg-n"><rect x="0" y="${z+1.4}" width="${W}" height="${H-z}"/></clipPath></defs>${grid}
+    ${[['p','good'],['n','bad']].map(k=>`<g clip-path="url(#hg-${k[0]})"><path d="${ar}" fill="var(--${k[1]})" opacity=".13"/><path d="${li}" fill="none" stroke="var(--${k[1]})" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g>`).join('')}
+    <line id="hg-x" y1="${pt}" y2="${H-pb}" stroke="var(--muted)" stroke-dasharray="3 3"/>${pts}<circle id="hg-c" r="6.5" stroke="var(--surface)" stroke-width="2"/>${xl}</svg>`;
+  const ver=i=>{const p=L[i];$('hgan-tx').innerHTML='<span>'+dm(p.f)+'</span> <b class="'+(p.g<0?'neg':'pos')+'">'+(p.g<0?'Pérdida ':'Ganancia ')+sig(p.g,money)+'</b>';
+    const x=$('hg-x'),o=$('hg-c');x.setAttribute('x1',X(i));x.setAttribute('x2',X(i));o.setAttribute('cx',X(i));o.setAttribute('cy',Y(p.g));o.setAttribute('fill',col(p.g))};
+  const sv=$('hgan').firstElementChild, mv=e=>{const q=sv.getBoundingClientRect(),x=(e.clientX-q.left)*W/q.width;let k=0;for(let i=1;i<n;i++)if(Math.abs(X(i)-x)<Math.abs(X(k)-x))k=i;ver(k)};
+  sv.addEventListener('pointermove',mv);sv.addEventListener('pointerdown',mv);sv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')ver(n-1)});
+  ver(n-1);
+  $('hgan-tab').innerHTML=L.slice().reverse().map(p=>'<div><span>'+dm(p.f)+'</span><b class="'+(p.g<0?'neg':'pos')+'">'+sig(p.g,money)+'</b></div>').join('');
+})();
 
 $('evol-val').textContent=money(DATA.kpi.valor);
 (function(){
@@ -3715,7 +3757,18 @@ function fundCompute(cfg, movs){
   const TIPO={ap:'Aporte',col:'Colecta',gas:'Gasto',inv:'Inversión'};
   const mesesAl=f=>{const c=cfgNew||cfg||{},p=String(f).split('-'),q=String(c.inicio||'2026-01-01').split('-'),V=+(c.dia_vto||10);return p.length===3?Math.max(0,((+p[0])-(+q[0]))*12+(+p[1])-(+q[1])+(+p[2]>=V?1:0)):null};
 
-  let cfg=null, movs=[], colecta=null, stamp=null, ops=[], cfgNew=null, abierto=null, verTodo=false, confirmar=false, aviso='', avisoOk=false, cargando=true, falla='', guardando=false, valDraft=null, hoyDraft=null;
+  let hist=null, cfg=null, movs=[], colecta=null, stamp=null, ops=[], cfgNew=null, abierto=null, verTodo=false, confirmar=false, aviso='', avisoOk=false, cargando=true, falla='', guardando=false, valDraft=null, hoyDraft=null;
+  /* perdida-2512: serie de la ganancia, un punto por día en que cambió */
+  const diaAR=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'});
+  function serieGan(nuevo,lib){
+    const pub=window.DATA||{}, P=[], ges=x=>x||'2026', i0=(lib||pub.movs||[]).filter(x=>x.t==='inv').map(x=>String(x.f).slice(0,10)).sort()[0];
+    if(!i0) return [];
+    if(hist&&hist.length){ for(let i=1;i<hist.length;i++) if(ges(hist[i].g)===ges(cfg.gestion)&&hist[i].gan!=null) P.push({f:diaAR(hist[i-1].saved_at),g:Number(hist[i].gan)}); if(pub.kpi) P.push({f:diaAR(hist[hist.length-1].saved_at),g:pub.kpi.ganancia}); }
+    else (pub.hgan||[]).forEach(p=>P.push(p));
+    if(nuevo) P.push({f:hoy(),g:nuevo.kpi.ganancia});
+    const D={}; D[i0]=0; P.forEach(p=>{ if(p.f>=i0) D[p.f]=p.g; });
+    return Object.keys(D).sort().map(f=>({f:f,g:D[f]})).filter((p,i,L)=>!i||p.g!==L[i-1].g);
+  }
   const rendTx=(v,c)=>{ if(!(c>0)||!isFinite(v)) return 'Rendimiento: —'; const d=v-c, g=d<0?'−':'+'; return 'Rendimiento: '+g+nf2.format(Math.abs(d/c*100))+'% ('+g+pesos(Math.abs(d))+')'; };
 
   /* inversion-1012: una inversión es un instrumento con «desde»; el efectivo no tiene TNA ni «desde» */
@@ -3771,7 +3824,9 @@ function fundCompute(cfg, movs){
   async function cargar(){
     cargando=true; falla=''; pintar();
     try{
-      const r=await Promise.all([req('fund_cfg?id=eq.main&select=cfg'),req('fund_movs?select=*&order=seq.asc'),req('fund_data?id=eq.main&select=updated_at,colecta:payload->COLECTA')]);
+      const r=await Promise.all([req('fund_cfg?id=eq.main&select=cfg'),req('fund_movs?select=*&order=seq.asc'),req('fund_data?id=eq.main&select=updated_at,colecta:payload->COLECTA'),
+        req('fund_data_hist?select=id,saved_at,gan:data->kpi->ganancia,g:cfg->>gestion&order=id.desc&limit=1000').catch(()=>null)]);
+      hist=Array.isArray(r[3])?r[3].reverse():null;
       if(!r[0].length) throw new Error('Falta la configuración del fondo.');
       cfg=r[0][0].cfg; movs=r[1].filter(x=>(x.gestion||'2026')===(cfg.gestion||'2026')).map(x=>Object.assign({},x,{m:Number(x.m)})); stamp=r[2][0].updated_at; colecta=r[2][0].colecta||null;
       ops=[]; cfgNew=null; abierto=null; confirmar=false; valDraft=null; hoyDraft=null;
@@ -3802,7 +3857,7 @@ function fundCompute(cfg, movs){
     const pubN=((window.DATA&&window.DATA.part)||[]).map(p=>p.n), suman=(cfg.nombres||[]).filter(n=>!pubN.includes(n)), salen=pubN.filter(n=>!(cfg.nombres||[]).includes(n)), nDif=suman.length+salen.length;   /* asistencia-2411 */
     const evK=d=>((d&&d.evol)||[]).map(x=>[x.m,x.cap,x.ap,x.ret||0].join()).join('|'), evDif=!!antes&&evK(antes)!==evK(window.DATA);
     const pK=d=>((d&&d.part)||[]).map(x=>x.n+':'+x.gan).join('|')+'|'+(d&&d.kpi&&d.kpi.tna), partDif=!!antes&&pK(antes)!==pK(window.DATA);   /* evol-2212 */
-    const sK=d=>((d&&d.part)||[]).map(x=>x.n+':'+x.score+':'+x.punt).join('|'), scDif=!!antes&&sK(antes)!==sK(window.DATA);   /* puntaje-2212 */
+    const sK=d=>((d&&d.part)||[]).map(x=>x.n+':'+x.score+':'+x.punt).join('|'), scDif=!!antes&&sK(antes)!==sK(window.DATA), hgDif=!!hist&&!!antes&&JSON.stringify(serieGan())!==JSON.stringify((window.DATA||{}).hgan||[]);   /* puntaje-2212 */
 
     /* 1 · cargar movimiento */
     h+='<details class="tools" open><summary>Cargar movimiento</summary><div><form id="fa-form" autocomplete="off"><div class="form-grid">'
@@ -3866,8 +3921,9 @@ function fundCompute(cfg, movs){
     if(nDif) h+='<p class="fa-asist">La lista de aportantes cambió por la asistencia'+(suman.length?' · se suman: <b>'+e(suman.join(', '))+'</b>':'')+(salen.length?' · salen: <b>'+e(salen.join(', '))+'</b>':'')+'. Guardá para publicar las cifras con la lista nueva.</p>';
     if(evDif) h+='<p class="fa-asist">El gráfico «Evolución del capital» se recalculó: suma al primer mes lo cobrado antes del inicio de la gestión. Guardá para publicarlo.</p>';
     if(partDif) h+='<p class="fa-asist">El reparto de la ganancia y la TNA se recalcularon: el saldo inicial cuenta desde la primera inversión de la gestión. Guardá para publicarlo; el capital, el valor y la ganancia total no cambian.</p>';
+    if(hgDif) h+='<p class="fa-asist">La línea «Ganancia acumulada en el tiempo» tiene puntos para publicar, tomados de tus guardados anteriores. Guardá para publicarla; las cifras no cambian.</p>';
     if(scDif) h+='<p class="fa-asist">Los puntajes se recalcularon: el atraso se mide contra el vencimiento de la cuota que cubre cada pago. Guardá para publicarlos.</p>';
-    if(!ops.length&&!cfgNew&&!nDif&&!evDif&&!partDif&&!scDif) h+='<p class="muted">No hay cambios pendientes.</p>';
+    if(!ops.length&&!cfgNew&&!nDif&&!evDif&&!partDif&&!scDif&&!hgDif) h+='<p class="muted">No hay cambios pendientes.</p>';
     else{
       h+=ops.map((o,i)=>'<div class="fa-op"><span>'+e(textoOp(o))+'</span><button type="button" class="plain" data-act="op-del" data-i="'+i+'" aria-label="Quitar este cambio">Quitar</button></div>').join('');
       if(cfgNew) h+='<div class="fa-op"><span>Nueva valuación · corte '+e(dm(cfgNew.corte))+' · '+e(cfgNew.meses_n)+' cuotas vencidas · cartera '+e(pesos((cfgNew.inst||[]).reduce((s,i)=>s+Number(i.val),0)))+'</span><button type="button" class="plain" data-act="val-del">Quitar</button></div>';
@@ -3976,7 +4032,7 @@ function fundCompute(cfg, movs){
     else if(a==='guardar-si'){
       if(guardando) return; guardando=true; pintar();
       try{
-        const w=trabajo(), data=fundCompute(w.cfg,w.movs);
+        const w=trabajo(), data=fundCompute(w.cfg,w.movs); data.hgan=serieGan(data,data.movs);
         await req('rpc/admin_fund_apply',{method:'POST',body:JSON.stringify({p_ops:ops.filter(o=>o.op!=='aplicar'&&o.op!=='valuar'),p_data:data,p_colecta:w.colCambia?w.colecta:null,p_cfg:w.cfgCambia?w.cfg:null,p_expect:stamp})});
         guardando=false; ops=[]; cfgNew=null; confirmar=false; decir('Guardado y publicado. Recargando la página…',true); pintar();
         setTimeout(()=>location.reload(),1400); return;
@@ -4531,9 +4587,9 @@ body.cb-open #cb-panel{display:flex}
       const row=(lab,v)=>v?'<div><span>'+lab+'</span><code>'+esc(v)+'</code><button type="button" data-copy="'+esc(v)+'">Copiar</button></div>':'';
       return{t:(cvu||al)?'Transferí desde cualquier banco o billetera a la cuenta del fondo (BullPay):<div class="cb-pay">'+row('CVU',cvu)+row('Alias',al)+'</div><div style="margin-top:8px">Después avisale al tesorero. 🙏</div>':'Todavía no está cargada la cuenta para transferir. Consultale a Seba.',o:[['¿Cuánto debo?','debo'],...BACK('cuenta')]}},
     mefue:()=>{const p=yo();if(!p)return{t:'No figurás como aportante de la gestión '+esc(gestion())+'.',o:BACK('cuenta')};
-      return{t:'Aportaste <b>'+money(p.ap)+'</b>. Hoy tu parte vale <b>'+money(p.val)+'</b>, con una ganancia de <b>'+money(p.gan)+'</b>.<br>Puntaje '+esc(p.score)+' · categoría '+esc(p.cat)+'.',o:[['📊 Ver el fondo completo','@fondo','go'],...BACK('cuenta')]}},
+      return{t:'Aportaste <b>'+money(p.ap)+'</b>. Hoy tu parte vale <b>'+money(p.val)+'</b>, con una '+(p.gan<0?'pérdida':'ganancia')+' de <b>'+money(Math.abs(p.gan))+'</b>.<br>Puntaje '+esc(p.score)+' · categoría '+esc(p.cat)+'.',o:[['📊 Ver el fondo completo','@fondo','go'],...BACK('cuenta')]}},
     fondo:()=>({t:'¿Qué querés ver del fondo?',o:[['¿Cuánto hay?','hay'],['¿En qué está invertido?','cartera'],['¿En qué se gastó?','gastos'],...BACK('root')]}),
-    hay:()=>{const k=KP(),n=((D()&&D().part)||[]).length;return{t:'Al '+esc(k.corte||'')+' el fondo vale:<span class="cb-big">'+money(k.valor)+'</span>Capital '+money(k.capital)+' · ganancia '+money(k.ganancia)+' (rend. '+pct(k.rend)+').'+(n?' Aportantes: '+n+'.':''),o:[['¿En qué está invertido?','cartera'],...BACK('fondo')]}},
+    hay:()=>{const k=KP(),n=((D()&&D().part)||[]).length;return{t:'Al '+esc(k.corte||'')+' el fondo vale:<span class="cb-big">'+money(k.valor)+'</span>Capital '+money(k.capital)+' · '+(k.ganancia<0?'pérdida ':'ganancia ')+money(Math.abs(k.ganancia))+' (rend. '+pct(k.rend)+').'+(n?' Aportantes: '+n+'.':''),o:[['¿En qué está invertido?','cartera'],...BACK('fondo')]}},
     cartera:()=>{const I=(window.agruparInst||(x=>x))((D()&&D().inst)||[]).filter(i=>Number(i.val)>0);
       return{t:I.length?'La cartera hoy:<ul>'+I.map(i=>'<li><b>'+esc(i.n)+'</b>: '+money(i.val)+(i.tna!=null?' · TNA '+pct(i.tna):'')+'</li>').join('')+'</ul>':'Por ahora no hay inversiones cargadas en esta gestión.',o:[['📊 Ver el detalle','@fondo','go'],...BACK('fondo')]}},
     gastos:()=>({t:'La rendición completa de aportes, inversiones y gastos está en <b>Cuentas Claras</b>. Te llevo.',o:[['🧾 Ir a Cuentas Claras','@rendicion','go'],...BACK('fondo')]}),
@@ -4742,5 +4798,8 @@ html body.pg-comp .wrap>#pg-back:not([hidden]){display:flex!important}
 .pg-tx b{color:#fff}.pg-tx small{color:#d5dfe9}.pg-go{color:#f6f0e6}
 .pg-c-gestion{border:2px dashed #f0695a}
 @media(max-width:999px){.pg-card{gap:10px}}</style>
+<style id="perdida-2512">#hgan-tx{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;margin:12px 0 6px;font-size:17px}#hgan-tx b{font-weight:700}
+#hgan svg{cursor:crosshair}#hgan-det{margin-top:10px}#hgan-det summary{cursor:pointer;padding:8px 0;font-weight:600}#hgan-tab{max-height:280px;overflow:auto}
+#hgan-tab>div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid var(--line)}#hgan-tab b{font-variant-numeric:tabular-nums}</style>
 </body>
 </html>
