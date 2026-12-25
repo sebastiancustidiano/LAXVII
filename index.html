@@ -909,7 +909,15 @@ footer{margin-top:26px; text-align:center; font-size:var(--f12,12px); color:var(
     </div>
   </section>
 
-  <section class="panel" style="margin-bottom:16px;">
+  <section class="panel" id="panel-hval" style="margin-bottom:16px;" hidden>
+    <h2>Valor de la cartera</h2>
+    <p id="hval-tx" role="status"></p>
+    <div class="chart-wrap" id="hval"></div>
+    <div class="legend" id="hval-lg"></div>
+    <details id="hval-det"><summary>Ver los valores</summary><div id="hval-tab"></div></details>
+  </section>
+
+  <section class="panel" id="panel-evol" style="margin-bottom:16px;">
     <h2>Evolución del capital del fondo</h2>
     <div class="sub">Capital neto mes a mes (aportes menos retiros). Hoy la cartera vale <span id="evol-val" class="mono"></span>.</div>
     <div class="chart-wrap" id="evol"></div>
@@ -2000,6 +2008,30 @@ $('inst-total-v').textContent=money(instTotal);
   sv.addEventListener('pointermove',mv);sv.addEventListener('pointerdown',mv);sv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')ver(n-1)});
   ver(n-1);
   $('hgan-tab').innerHTML=L.slice().reverse().map(p=>'<div><span>'+dm(p.f)+'</span><b class="'+(p.g<0?'neg':'pos')+'">'+sig(p.g,money)+'</b></div>').join('');
+})();
+
+/* barras-2512: valor de la cartera, una barra por día de guardado */
+(function(){
+  const K=DATA.kpi||{}, c=String(K.corte||'').split('/').reverse().join('-'), L=(DATA.hval||[]).slice(); if(!L.length) return;
+  if(L[L.length-1].v!==K.valor&&c>L[L.length-1].f) L.push({f:c,v:K.valor,g:K.ganancia||0});
+  $('panel-hval').hidden=false;$('panel-evol').hidden=true;
+  const n=L.length, dm=f=>f.split('-').reverse().join('/'), dc=f=>dm(f).slice(0,5);
+  const W=Math.min(1040,Math.max(230,$('hval').clientWidth||innerWidth-80)), H=280, pt=16, pb=34, pr=8, hi=Math.max(...L.map(p=>p.v))||1;
+  const paso=[1,2,2.5,5,10].map(k=>k*Math.pow(10,Math.floor(Math.log10(hi/4)))).find(k=>k>=hi/4), mx=Math.ceil(hi*1.02/paso)*paso;
+  const lb=v=>!v?'$0':v>=1e6?'$'+nf1.format(v/1e6)+'M':v>=1000?'$'+nf1.format(v/1000)+'k':'$'+nf0.format(v);
+  const tk=[];for(let v=0;v<=mx+paso/2;v+=paso)tk.push(v);
+  const pl=14+Math.max(...tk.map(v=>lb(v).length))*8.6, pw=(W-pl-pr)/n, bw=Math.min(46,pw>8?pw*.8:Math.max(pw*.8,.8));
+  const X=i=>pl+pw*(i+.5), Y=v=>pt+(H-pt-pb)*(1-v/mx), z=Y(0), est=g=>{g=Math.round(g);return g<0?2:g>0?1:0}, COL=['var(--muted)','var(--good)','var(--bad)'];
+  const grid=tk.map(v=>`<line x1="${pl}" y1="${Y(v)}" x2="${W-pr}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text class="axis" x="${pl-8}" y="${Y(v)+4}" text-anchor="end">${lb(v)}</text>`).join('');
+  const bar=L.map((p,i)=>`<rect x="${(X(i)-bw/2).toFixed(2)}" y="${Y(p.v).toFixed(1)}" width="${bw.toFixed(2)}" height="${(z-Y(p.v)).toFixed(1)}" rx="${Math.min(4,bw/4).toFixed(1)}" fill="${COL[est(p.g)]}" opacity="${est(p.g)?.5:.3}"/>`).join('');
+  const li=L.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ');
+  const fin=pw<50, xU=fin?W-pr-24:X(n-1);let ult=1e9;const xl=L.map((p,i)=>i).reverse().map(i=>{const x=i===n-1?xU:Math.max(X(i),pl+20);if(ult-x<54)return '';ult=x;return `<text class="axis" x="${x}" y="${H-10}" text-anchor="middle">${dc(L[i].f)}</text>`}).join('');
+  $('hval').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Valor de la cartera: ${L.map(p=>dm(p.f)+' '+money(p.v)).slice(-12).join(', ')}" style="touch-action:pan-y;cursor:crosshair">${grid}${bar}<path d="${li}" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle id="hv-c" r="5.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/>${xl}</svg>`;
+  const ver=i=>{$('hval-tx').innerHTML='<span>'+dm(L[i].f)+'</span> <b>'+money(L[i].v)+'</b>';$('hv-c').setAttribute('cx',X(i));$('hv-c').setAttribute('cy',Y(L[i].v))};
+  const sv=$('hval').firstElementChild, mv=e=>{const q=sv.getBoundingClientRect();ver(Math.max(0,Math.min(n-1,Math.floor(((e.clientX-q.left)*W/q.width-pl)/pw))))};
+  sv.addEventListener('pointermove',mv);sv.addEventListener('pointerdown',mv);sv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')ver(n-1)});ver(n-1);
+  $('hval-lg').innerHTML=[[1,'En ganancia'],[2,'En pérdida'],[0,'Sin ganancia ni pérdida']].filter(x=>L.some(p=>est(p.g)===x[0])).map(x=>`<span><i class="hv-i" style="background:${COL[x[0]]};opacity:${x[0]?.6:.4}"></i> ${x[1]}</span>`).join('');
+  $('hval-tab').innerHTML=L.slice().reverse().map(p=>'<div><span>'+dm(p.f)+'</span><b>'+money(p.v)+'</b></div>').join('');
 })();
 
 $('evol-val').textContent=money(DATA.kpi.valor);
@@ -3769,6 +3801,15 @@ function fundCompute(cfg, movs){
     const D={}; D[i0]=0; P.forEach(p=>{ if(p.f>=i0) D[p.f]=p.g; });
     return Object.keys(D).sort().map(f=>({f:f,g:D[f]})).filter((p,i,L)=>!i||p.g!==L[i-1].g);
   }
+  /* barras-2512: valor de la cartera, un punto por día en que cambió */
+  function serieVal(nuevo){
+    const pub=window.DATA||{}, P=[], ges=x=>x||'2026';
+    if(hist&&hist.length){ for(let i=1;i<hist.length;i++) if(ges(hist[i].g)===ges(cfg.gestion)&&hist[i].v!=null) P.push({f:diaAR(hist[i-1].saved_at),v:Number(hist[i].v),g:Number(hist[i].gan)||0}); if(pub.kpi) P.push({f:diaAR(hist[hist.length-1].saved_at),v:pub.kpi.valor,g:pub.kpi.ganancia}); }
+    else (pub.hval||[]).forEach(p=>P.push(p));
+    if(nuevo) P.push({f:hoy(),v:nuevo.kpi.valor,g:nuevo.kpi.ganancia});
+    const D={}; P.forEach(p=>{ D[p.f]=p; });
+    return Object.keys(D).sort().map(f=>({f:f,v:D[f].v,g:D[f].g})).filter((p,i,L)=>!i||p.v!==L[i-1].v||p.g!==L[i-1].g);
+  }
   const rendTx=(v,c)=>{ if(!(c>0)||!isFinite(v)) return 'Rendimiento: —'; const d=v-c, g=d<0?'−':'+'; return 'Rendimiento: '+g+nf2.format(Math.abs(d/c*100))+'% ('+g+pesos(Math.abs(d))+')'; };
 
   /* inversion-1012: una inversión es un instrumento con «desde»; el efectivo no tiene TNA ni «desde» */
@@ -3825,7 +3866,7 @@ function fundCompute(cfg, movs){
     cargando=true; falla=''; pintar();
     try{
       const r=await Promise.all([req('fund_cfg?id=eq.main&select=cfg'),req('fund_movs?select=*&order=seq.asc'),req('fund_data?id=eq.main&select=updated_at,colecta:payload->COLECTA'),
-        req('fund_data_hist?select=id,saved_at,gan:data->kpi->ganancia,g:cfg->>gestion&order=id.desc&limit=1000').catch(()=>null)]);
+        req('fund_data_hist?select=id,saved_at,gan:data->kpi->ganancia,v:data->kpi->valor,g:cfg->>gestion&order=id.desc&limit=1000').catch(()=>null)]);
       hist=Array.isArray(r[3])?r[3].reverse():null;
       if(!r[0].length) throw new Error('Falta la configuración del fondo.');
       cfg=r[0][0].cfg; movs=r[1].filter(x=>(x.gestion||'2026')===(cfg.gestion||'2026')).map(x=>Object.assign({},x,{m:Number(x.m)})); stamp=r[2][0].updated_at; colecta=r[2][0].colecta||null;
@@ -3857,7 +3898,7 @@ function fundCompute(cfg, movs){
     const pubN=((window.DATA&&window.DATA.part)||[]).map(p=>p.n), suman=(cfg.nombres||[]).filter(n=>!pubN.includes(n)), salen=pubN.filter(n=>!(cfg.nombres||[]).includes(n)), nDif=suman.length+salen.length;   /* asistencia-2411 */
     const evK=d=>((d&&d.evol)||[]).map(x=>[x.m,x.cap,x.ap,x.ret||0].join()).join('|'), evDif=!!antes&&evK(antes)!==evK(window.DATA);
     const pK=d=>((d&&d.part)||[]).map(x=>x.n+':'+x.gan).join('|')+'|'+(d&&d.kpi&&d.kpi.tna), partDif=!!antes&&pK(antes)!==pK(window.DATA);   /* evol-2212 */
-    const sK=d=>((d&&d.part)||[]).map(x=>x.n+':'+x.score+':'+x.punt).join('|'), scDif=!!antes&&sK(antes)!==sK(window.DATA), hgDif=!!hist&&!!antes&&JSON.stringify(serieGan())!==JSON.stringify((window.DATA||{}).hgan||[]);   /* puntaje-2212 */
+    const sK=d=>((d&&d.part)||[]).map(x=>x.n+':'+x.score+':'+x.punt).join('|'), scDif=!!antes&&sK(antes)!==sK(window.DATA), hgDif=!!hist&&!!antes&&(JSON.stringify(serieGan())!==JSON.stringify((window.DATA||{}).hgan||[])||JSON.stringify(serieVal().map(p=>[p.f,p.v,p.g]))!==JSON.stringify(((window.DATA||{}).hval||[]).map(p=>[p.f,p.v,p.g])));   /* puntaje-2212 */
 
     /* 1 · cargar movimiento */
     h+='<details class="tools" open><summary>Cargar movimiento</summary><div><form id="fa-form" autocomplete="off"><div class="form-grid">'
@@ -3921,7 +3962,7 @@ function fundCompute(cfg, movs){
     if(nDif) h+='<p class="fa-asist">La lista de aportantes cambió por la asistencia'+(suman.length?' · se suman: <b>'+e(suman.join(', '))+'</b>':'')+(salen.length?' · salen: <b>'+e(salen.join(', '))+'</b>':'')+'. Guardá para publicar las cifras con la lista nueva.</p>';
     if(evDif) h+='<p class="fa-asist">El gráfico «Evolución del capital» se recalculó: suma al primer mes lo cobrado antes del inicio de la gestión. Guardá para publicarlo.</p>';
     if(partDif) h+='<p class="fa-asist">El reparto de la ganancia y la TNA se recalcularon: el saldo inicial cuenta desde la primera inversión de la gestión. Guardá para publicarlo; el capital, el valor y la ganancia total no cambian.</p>';
-    if(hgDif) h+='<p class="fa-asist">La línea «Ganancia acumulada en el tiempo» tiene puntos para publicar, tomados de tus guardados anteriores. Guardá para publicarla; las cifras no cambian.</p>';
+    if(hgDif) h+='<p class="fa-asist">Los gráficos «Ganancia acumulada en el tiempo» y «Valor de la cartera» tienen puntos para publicar, tomados de tus guardados anteriores. Guardá para publicarlos; las cifras no cambian.</p>';
     if(scDif) h+='<p class="fa-asist">Los puntajes se recalcularon: el atraso se mide contra el vencimiento de la cuota que cubre cada pago. Guardá para publicarlos.</p>';
     if(!ops.length&&!cfgNew&&!nDif&&!evDif&&!partDif&&!scDif&&!hgDif) h+='<p class="muted">No hay cambios pendientes.</p>';
     else{
@@ -4032,7 +4073,7 @@ function fundCompute(cfg, movs){
     else if(a==='guardar-si'){
       if(guardando) return; guardando=true; pintar();
       try{
-        const w=trabajo(), data=fundCompute(w.cfg,w.movs); data.hgan=serieGan(data,data.movs);
+        const w=trabajo(), data=fundCompute(w.cfg,w.movs); data.hgan=serieGan(data,data.movs); data.hval=serieVal(data);
         await req('rpc/admin_fund_apply',{method:'POST',body:JSON.stringify({p_ops:ops.filter(o=>o.op!=='aplicar'&&o.op!=='valuar'),p_data:data,p_colecta:w.colCambia?w.colecta:null,p_cfg:w.cfgCambia?w.cfg:null,p_expect:stamp})});
         guardando=false; ops=[]; cfgNew=null; confirmar=false; decir('Guardado y publicado. Recargando la página…',true); pintar();
         setTimeout(()=>location.reload(),1400); return;
@@ -4801,5 +4842,8 @@ html body.pg-comp .wrap>#pg-back:not([hidden]){display:flex!important}
 <style id="perdida-2512">#hgan-tx{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;margin:12px 0 6px;font-size:17px}#hgan-tx b{font-weight:700}
 #hgan svg{cursor:crosshair}#hgan-det{margin-top:10px}#hgan-det summary{cursor:pointer;padding:8px 0;font-weight:600}#hgan-tab{max-height:280px;overflow:auto}
 #hgan-tab>div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid var(--line)}#hgan-tab b{font-variant-numeric:tabular-nums}</style>
+<style id="barras-2512">#hval-tx{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;margin:12px 0 6px;font-size:17px}#hval-tx b{font-weight:700}
+.hv-i{display:inline-block;width:12px;height:14px;border-radius:2px}#hval-det{margin-top:10px}#hval-det summary{cursor:pointer;padding:8px 0;font-weight:600}#hval-tab{max-height:280px;overflow:auto}
+#hval-tab>div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid var(--line)}#hval-tab b{font-variant-numeric:tabular-nums}</style>
 </body>
 </html>
