@@ -1805,10 +1805,26 @@ if(DATA.kpi.corte && $('ashint-date')) $('ashint-date').textContent=DATA.kpi.cor
   }
   const gente=(DATA.part||[]).map(p=>({n:p.n, mora:p.mora}));
   gente.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.n;sel.appendChild(o);});
+  /* provisorio-2612: confirmados que faltan en las cifras publicadas */
+  const nPub=gente.length, GEST=String(window.GESTION_ACTUAL||'');
+  window.provTxt=()=>'Ya sos aportante de la gestión '+GEST+'. Primera cuota: '+money(CUOTA)+', '+(INI<new Date(new Date().setHours(0,0,0,0))?'venció':'vence')+' el '+INI.getDate()+'/'+(INI.getMonth()+1)+'/'+INI.getFullYear()+'.';
+  window.provSync=L=>{
+    const va=!window.GESTION_ARCHIVO&&!!KP.cuota&&!!KP.inicio&&String((window.REUNION||{}).gestion_fondo||'')===GEST, ya=new Set((DATA.part||[]).map(p=>p.n));
+    const P=va?(L||[]).map(r=>r.pkey).filter(n=>n&&!ya.has(n)).sort((a,b)=>a.localeCompare(b,'es')):[];
+    window.APORT_PROV=P;
+    const antes=gente[sel.value]&&gente[sel.value].n;
+    gente.length=nPub;while(sel.options.length>nPub+1)sel.remove(sel.options.length-1);
+    P.forEach(n=>{gente.push({n:n,mora:Number(KP.meses)||0,prov:true});const o=document.createElement('option');o.value=gente.length-1;o.textContent=n;sel.appendChild(o);});
+    if(antes){const i=gente.findIndex(p=>p.n===antes);sel.value=i<0?'':String(i);if(i<0||i>=nPub)sel.dispatchEvent(new Event('change'));}
+  };
   const pctTxt=(TNA*100).toFixed(1).replace('.',',');
   sel.addEventListener('change',()=>{
     const p=gente[sel.value];
     if(!p){res.className='dz-res';res.innerHTML='';return;}
+    if(p.prov&&p.mora<=0){
+      res.innerHTML='<div class="dz-aldia"><div class="dz-txt2 cdx-frase">'+window.provTxt()+'</div><p class="sub">Hoy no tenés deuda.</p></div>';
+      res.className='dz-res show';return;
+    }
     if(p.mora<=0){
       res.innerHTML='<div class="dz-aldia">'+badge(conducta(p.n))+'<div class="dz-txt2 cdx-frase">Sos un cadete ejemplar, un orgullo para la promoción.</div></div>';
       res.className='dz-res show';return;
@@ -3667,7 +3683,7 @@ const baseRender=render;render=function(){baseRender();try{renderMemorial()}catc
  function paint(){const n=list.length;el('rsvp-count').textContent=String(n);el('rsvp-n2').textContent=n;{const n3=el('rsvp-n3');if(n3)n3.textContent=n}
   const mine=me();el('rsvp-list').innerHTML=list.slice().sort((a,b)=>disp(a.pkey).localeCompare(disp(b.pkey),'es')).map(r=>'<li data-k="'+esc(r.pkey)+'"'+(r.pkey===mine?' class="me"':'')+'>'+esc(disp(r.pkey))+'</li>').join('')||'<li style="list-style:none">Todavía nadie. ¡Sé el primero!</li>';
   const sel=el('rsvp-name');const v=sel.value;const go=el('rsvp-go');const yes=list.some(r=>r.pkey===v);go.textContent=v?(yes?'Ya no voy · quitar confirmación':'Confirmo que voy'):'Confirmo que voy';go.classList.toggle('secondary',yes);go.classList.toggle('primary',!yes);drawPick()}
- async function load(){try{list=(await sreq('asistencia?select=pkey,created'))||[]}catch(e){console.warn('rsvp',e);el('rsvp-count').textContent='Tocá para confirmar'}paint()}
+ async function load(){try{list=(await sreq('asistencia?select=pkey,created'))||[];if(window.provSync)provSync(list)/* provisorio-2612 */}catch(e){console.warn('rsvp',e);el('rsvp-count').textContent='Tocá para confirmar'}paint()}
  function open(){el('rsvp-q').value='';const sel=el('rsvp-name'),mine=window.MI_NOMBRE||me(),opts=pick();sel.innerHTML='<option value="">— Elegí tu nombre —</option>'+opts.map(n=>'<option value="'+esc(n)+'">'+esc(disp(n))+'</option>').join('');if(mine&&opts.includes(mine))sel.value=mine;msg('');paint();modal.classList.add('open');modal.setAttribute('aria-hidden','false');load()}
  function close(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}
  el('rsvp-open').onclick=open;el('rsvp-x').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
@@ -3678,7 +3694,7 @@ const baseRender=render;render=function(){baseRender();try{renderMemorial()}catc
  el('rsvp-go').onclick=async()=>{const n=el('rsvp-name').value;if(!n){msg('Elegí tu nombre de la lista.');return}const yes=list.some(r=>r.pkey===n),b=el('rsvp-go');b.disabled=true;
   try{if(yes){await sreq('asistencia?pkey=eq.'+encodeURIComponent(n),{method:'DELETE'});msg('Listo, quitamos la confirmación de '+disp(n)+'.',true)}
    else{await sreq('asistencia?on_conflict=pkey',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({pkey:n,created:new Date().toISOString()})});msg('¡Genial! '+disp(n)+' confirmado para la reunión.',true)}
-   await load()}catch(e){msg('No se pudo guardar ('+e.message+'). Probá de nuevo.')}finally{b.disabled=false}};
+   await load();if(!yes&&n===window.MI_NOMBRE&&(window.APORT_PROV||[]).includes(n))msg('¡Genial! '+disp(n)+' confirmado para la reunión. '+provTxt(),true)}catch(e){msg('No se pudo guardar ('+e.message+'). Probá de nuevo.')}finally{b.disabled=false}};
  load();
 })();
 
@@ -4656,6 +4672,7 @@ body.cb-open #cb-panel{display:flex}
   const me=()=>window.MI_NOMBRE||'';
   const nombre=()=>{try{const a=String(window.MI_APODO||'').trim();if(a)return a;/* apodo-0412 */const n=(window.AUTH&&AUTH.user()&&AUTH.user().user_metadata&&AUTH.user().user_metadata.name)||disp(me());const w=n?n.trim().split(/\s+/):[];return w[1]||w[0]||''}catch(e){return ''}};
   const yo=()=>{const m=fold(me());return m?((D()&&D().part)||[]).find(p=>fold(p.n)===m)||null:null};
+  const soyProv=()=>!!me()&&(window.APORT_PROV||[]).includes(me());   /* provisorio-2612 */
   const fdate=x=>{const p=String(x||'').slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:String(x||'')};
   const gestion=()=>window.GESTION_ACTUAL||((KP().inicio||'').slice(0,4))||'';
   let asisCache=null,asisT=0;
@@ -4671,7 +4688,7 @@ body.cb-open #cb-panel{display:flex}
     rsvp:()=>later(()=>{const b=$('rsvp-open');if(b){(location.hash==='#companeros'||location.hash==='#ficha-box')&&(location.hash='#inicio');b.click()}}),
     maps:()=>{const u=(window.REUNION||{}).maps_url;if(u&&/^https:\/\//.test(u))window.open(u,'_blank','noopener')},
     deuda:()=>later(()=>{if(location.hash!=='#fondo')location.hash='#fondo';const b=$('btn-deuda');if(b)b.click();
-      const p=yo(),sel=$('dz-who');if(p&&sel){const o=[...sel.options].find(o=>fold(o.textContent)===fold(p.n));if(o){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}}),
+      const p=yo()||(soyProv()?{n:me()}:null),sel=$('dz-who');if(p&&sel){const o=[...sel.options].find(o=>fold(o.textContent)===fold(p.n));if(o){sel.value=o.value;sel.dispatchEvent(new Event('change'))}}}),
     fondo:()=>goHash('#fondo'),
     rendicion:()=>goHash('#fondo',()=>{const e=document.querySelector('#fondo ~ * .gastos, #gastos, [id*="rendic"]');if(e)e.scrollIntoView({block:'start'})}),
     buscar:()=>goHash('#companeros',()=>{if(window.compAbrir)compAbrir(true);const i=$('people-search');if(i)i.focus()}),
@@ -4708,17 +4725,18 @@ body.cb-open #cb-panel{display:flex}
           :{t:'Todavía <b>no confirmaste</b>. Confirmar te suma como aportante del fondo '+esc((window.REUNION||{}).gestion_fondo||'2027')+'.',o:[['✋ Confirmar ahora','@rsvp','go'],...BACK('reunion')]}}
       catch(e){return{t:'No pude consultar la asistencia ahora. Probá de nuevo en un rato.',o:BACK('reunion')}}},
     cuenta:()=>({t:'Tu cuenta en el fondo:',o:[['¿Cuánto debo?','debo'],['¿Cuánto es la cuota?','cuota'],['¿Cómo pago?','pago'],['¿Cómo me fue?','mefue'],...BACK('root')]}),
-    debo:()=>{const p=yo(),k=KP(),ini=String(k.inicio||''),pre=ini&&new Date(ini+'T00:00:00-03:00')>new Date();
+    debo:()=>{const k=KP(),p=yo()||(soyProv()?{mora:Number(k.meses)||0,prov:true}:null),ini=String(k.inicio||''),pre=ini&&new Date(ini+'T00:00:00-03:00')>new Date();
       if(!me())return{t:'No encuentro tu nombre vinculado a tu usuario. Avisale a Seba.',o:BACK('cuenta')};
       if(!p){const o=[];if(ok('reunion'))o.push(['✋ Confirmar asistencia','@rsvp','go']);o.push(...BACK('cuenta'));
         return{t:'No figurás como aportante de la gestión '+esc(gestion())+', así que no tenés deuda.'+(ok('reunion')?' Si confirmás tu asistencia a la reunión, te sumás al fondo.':''),o}}
+      if(p.prov&&!(p.mora>0))return{t:esc(window.provTxt())+'<br>Hoy no tenés deuda.',o:[['¿Cómo pago?','pago'],...BACK('cuenta')]};
       if(!(p.mora>0))return{t:(pre?'La gestión '+esc(gestion())+' arranca el '+fdate(ini)+' y la primera cuota vence el '+(k.vto||'')+' de ese mes. ':'')+'<span class="cb-big">Estás al día ⭐</span>Sos un cadete ejemplar, un orgullo para la promoción.',o:[['¿Cuánto es la cuota?','cuota'],['¿Cómo pago?','pago'],...BACK('cuenta')]};
       return{t:'Debés <b>'+p.mora+' '+(p.mora===1?'cuota':'cuotas')+'</b>:<span class="cb-big">'+money(p.mora*(Number(k.cuota)||0))+'</span>más el interés por atraso. Cálculo al '+esc(k.corte||'')+'.',o:[['🧾 Ver detalle con interés','@deuda','go'],['¿Cómo pago?','pago'],...BACK('cuenta')]}},
     cuota:()=>{const k=KP();return{t:'La cuota es de <b>'+money(k.cuota)+'</b> por mes y vence el <b>día '+esc(k.vto)+'</b> de cada mes.'+(k.inicio?' La gestión '+esc(gestion())+' arrancó el '+fdate(k.inicio)+'.':''),o:[['¿Cuánto debo?','debo'],['¿Cómo pago?','pago'],...BACK('cuenta')]}},
     pago:()=>{const cvu=String(window.CVU||''),al=String(window.ALIAS||'');
       const row=(lab,v)=>v?'<div><span>'+lab+'</span><code>'+esc(v)+'</code><button type="button" data-copy="'+esc(v)+'">Copiar</button></div>':'';
       return{t:(cvu||al)?'Transferí desde cualquier banco o billetera a la cuenta del fondo (BullPay):<div class="cb-pay">'+row('CVU',cvu)+row('Alias',al)+'</div><div style="margin-top:8px">Después avisale al tesorero. 🙏</div>':'Todavía no está cargada la cuenta para transferir. Consultale a Seba.',o:[['¿Cuánto debo?','debo'],...BACK('cuenta')]}},
-    mefue:()=>{const p=yo();if(!p)return{t:'No figurás como aportante de la gestión '+esc(gestion())+'.',o:BACK('cuenta')};
+    mefue:()=>{const p=yo();if(!p&&soyProv())return{t:'Ya sos aportante, pero todavía no hay aportes tuyos publicados.',o:[['¿Cuánto debo?','debo'],['¿Cómo pago?','pago'],...BACK('cuenta')]};if(!p)return{t:'No figurás como aportante de la gestión '+esc(gestion())+'.',o:BACK('cuenta')};
       return{t:'Aportaste <b>'+money(p.ap)+'</b>. Hoy tu parte vale <b>'+money(p.val)+'</b>, con una '+(p.gan<0?'pérdida':'ganancia')+' de <b>'+money(Math.abs(p.gan))+'</b>.<br>Puntaje '+esc(p.score)+' · categoría '+esc(p.cat)+'.',o:[['📊 Ver el fondo completo','@fondo','go'],...BACK('cuenta')]}},
     fondo:()=>({t:'¿Qué querés ver del fondo?',o:[['¿Cuánto hay?','hay'],['¿En qué está invertido?','cartera'],['¿En qué se gastó?','gastos'],...BACK('root')]}),
     hay:()=>{const k=KP(),n=((D()&&D().part)||[]).length;return{t:'Al '+esc(k.corte||'')+' el fondo vale:<span class="cb-big">'+money(k.valor)+'</span>Capital '+money(k.capital)+' · '+(k.ganancia<0?'pérdida ':'ganancia ')+money(Math.abs(k.ganancia))+' (rend. '+pct(k.rend)+').'+(n?' Aportantes: '+n+'.':''),o:[['¿En qué está invertido?','cartera'],...BACK('fondo')]}},
