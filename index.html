@@ -1324,7 +1324,7 @@ const $=id=>document.getElementById(id);
       +'<label class="field">Perfil<select id="pa-perfil"><option value="full">Full · ve todo</option><option value="restringido">Restringido · solo lo tildado</option></select></label></div>'
       +'<div class="pa-box" id="pa-checks"><p class="pa-sub">Secciones</p>'
       +'<label class="pa-ck"><input type="checkbox" data-p="companeros"> <span><b>Compañeros</b> · fichas, fotos de perfil y En memoria</span></label>'
-      +'<label class="pa-ck"><input type="checkbox" data-p="historias"> <span><b>Recuerdos</b> · historias y libro de firmas</span></label>'
+      +'<label class="pa-ck"><input type="checkbox" data-p="historias"> <span><b>Recuerdos</b> · historias</span></label>'
       +'<label class="pa-ck"><input type="checkbox" data-p="cumples"> <span><b>Cumpleaños</b> · lista y aviso del próximo</span></label>'
       +'<label class="pa-ck"><input type="checkbox" data-p="recorrido"> <span><b>Recorrido</b> · visita virtual al Liceo</span></label>'
       +'<label class="pa-ck"><input type="checkbox" data-p="fondo"> <span><b>Fondo</b> · cartera, gastos, movimientos, colecta y alias</span></label>'
@@ -3433,7 +3433,7 @@ el('community').innerHTML=`
 <div class="album-grid" id="album-grid" hidden></div><div class="photo-grid" id="photo-grid"></div><p class="muted" id="photo-count"></p></section>
 <section class="community-section" id="companeros"><a class="secondary comp-back" href="#inicio">← Volver al inicio</a><div class="comp-head"><div class="comp-hero" role="img" aria-label="La promoción en el Liceo"></div><div class="section-top comp-title"><div><p class="eyebrow">LOS DE SIEMPRE</p><h2><button type="button" id="comp-toggle" aria-expanded="false" aria-controls="comp-list">Compañeros</button></h2><p class="comp-lema">Promoción XVII · Liceo Naval Militar Almirante Storni</p></div><a class="secondary" href="#ficha-box" id="ficha-link">Editar mi ficha →</a></div></div><div id="comp-list" hidden><p class="intro">Toda la Promoción XVII. Agregá a cada uno su foto, un dato personal (ciudad, profesión) y su cumpleaños con «Editar mi ficha».</p><label class="field">Buscar compañero<input class="search" id="people-search" type="search" placeholder="Nombre o apellido"></label><p class="comp-count" id="comp-count"></p><div class="people-grid" id="people-grid"></div><div id="ficha-box" style="margin-top:18px"></div></div></section>
 <section class="community-section" id="historias"><p class="eyebrow">PARA QUE NO SE PIERDAN</p><h2>Historias que nos unen</h2><p class="intro">Anécdotas de aquellos años y de cada reencuentro.</p><form class="upload-box" id="story-form"><div class="form-grid"><label class="field">Título<input id="story-title" required maxlength="100" placeholder="¿Cómo empieza esta historia?"></label><label class="field">Tu nombre<input id="story-author" required maxlength="80"></label></div><label class="field">El recuerdo<textarea id="story-text" required maxlength="5000"></textarea></label><button class="primary" type="submit">Publicar historia</button></form><label class="field">Buscar recuerdo<input id="story-search" type="search" placeholder="Una palabra, un nombre…"></label><div class="story-grid" id="story-grid"></div>
-<h3 style="margin-top:30px">Libro de firmas</h3><form class="upload-box" id="sign-form"><div class="form-grid"><label class="field">Tu nombre<input id="sign-author" required maxlength="80"></label><label class="field">Tu saludo<input id="sign-text" required maxlength="600" placeholder="Un mensaje para los amigos"></label></div><button class="secondary">Firmar</button></form><div id="signatures"></div></section>
+<h3 style="margin-top:30px" id="sign-title" hidden>Libro de firmas</h3><form class="upload-box" id="sign-form" hidden><div class="form-grid"><label class="field">Tu nombre<input id="sign-author" required maxlength="80"></label><label class="field">Tu saludo<input id="sign-text" required maxlength="600" placeholder="Un mensaje para los amigos"></label></div><button class="secondary">Firmar</button></form><div id="signatures" hidden></div></section>
 <section class="community-section" id="recorrido"><p class="eyebrow">VOLVER A CAMINAR LOS PASILLOS</p><h2>Recorrido virtual por el Liceo</h2><p class="intro">El Liceo Naval Militar Almirante Storni ofrece un paseo 360° por sus instalaciones. Ideal para ver cómo está hoy la escuela antes del reencuentro.</p><a class="tour-card" href="https://www.lnas.edu.ar/recorrido-virtual/" target="_blank" rel="noopener"><span class="tour-ico">🧭</span><span class="tour-txt"><b>Hacer el recorrido 360°</b><small>Se abre en el sitio oficial del Liceo · lnas.edu.ar</small></span><span class="tour-go">↗</span></a></section>
 <section class="community-section" id="cumples"><div class="section-top"><div><p class="eyebrow">QUE NO FALTE EL SALUDO</p><h2>Cumpleaños</h2></div><button class="secondary" id="calendar-export">↓ Calendario .ics</button></div><p class="intro">Del más próximo al más lejano. Cada uno carga el suyo con «Editar mi ficha» en Compañeros.</p><div class="panel" id="birthday-list"></div></section>
 <div id="app-status" class="status" role="status" aria-live="polite"></div>`;
@@ -4977,7 +4977,7 @@ table.ct-tb,table.ct-tv{width:100%;min-width:0;border-collapse:collapse;backgrou
 .ct-tb tr:hover>*,.ct-tv tr:hover>*{background:none}.ct-tb .ct-g:hover>*{background:var(--surface-2)}@media(max-width:380px){#hval-tx{font-size:12px;padding:7px 9px}#hval-tx span{gap:8px}}</style>
 <style id="bitacora-2612">
 /* Bitácora de Guardia · grilla 4 / 2 / 1 */
-#pg-cards{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px!important;max-width:1050px;margin:0 auto;padding:10px!important;background:transparent!important}
+#pg-cards{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px!important;max-width:1180px!important;margin:0 auto!important;padding:10px!important;box-sizing:border-box;background:transparent!important}
 @media(max-width:960px){#pg-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:540px){#pg-cards{grid-template-columns:minmax(0,1fr)!important}}
 .pg-card{display:flex!important;flex-direction:row!important;align-items:center!important;min-height:0!important;gap:0!important;padding:14px 16px!important;background:#10263c!important;border:1px solid rgba(85,153,198,.35)!important;border-left:4px solid #5599c6!important;border-radius:3px!important;box-shadow:0 4px 10px rgba(0,0,0,.18)!important;text-decoration:none;color:#f4f1ea;transition:all .22s ease!important;transform:none}
@@ -5018,8 +5018,11 @@ body.no-reunion .pg-c-rsvp{display:none!important}
  var b=document.getElementById('pg-rsvp'),n=document.getElementById('pg-rsvp-n'),c=document.getElementById('rsvp-count');
  if(!b)return;
  b.addEventListener('click',function(){var o=document.getElementById('rsvp-open');if(o)o.click()});
- function pinta(){var t=c?(c.textContent||'').trim():'';n.textContent=/\d/.test(t)?'Confirmá · '+t:'Confirmá tu asistencia'}
+ function pinta(){var t=c?(c.textContent||'').trim():'';if(/^\d+$/.test(t))t=t+(t==='1'?' confirmado':' confirmados');n.textContent=/\d/.test(t)?t:'Confirmá tu asistencia'}
  if(c)new MutationObserver(pinta).observe(c,{childList:true,characterData:true,subtree:true});pinta();
 })();</script>
+<style id="firmas-2612">
+#sign-title,#sign-form,#signatures{display:none!important}
+</style>
 </body>
 </html>
