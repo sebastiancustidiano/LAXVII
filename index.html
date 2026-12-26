@@ -4248,8 +4248,8 @@ function fundCompute(cfg, movs){
 <script>
 function openMarcha(){var m=document.getElementById('marcha-modal');if(!m)return;m.classList.add('open');m.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';var a=document.getElementById('marcha-audio');if(a){try{a.currentTime=0}catch(e){}var p=a.play();if(p&&p.catch)p.catch(function(){})}}
 function closeMarcha(){var m=document.getElementById('marcha-modal');if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');document.body.style.overflow='';var a=document.getElementById('marcha-audio');if(a){a.pause();try{a.currentTime=0}catch(e){}}}
-function openHurra(){var m=document.getElementById('hurra-modal');if(!m)return;m.classList.add('open');m.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';}
-function closeHurra(){var m=document.getElementById('hurra-modal');if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');document.body.style.overflow='';}
+function openHurra(){var m=document.getElementById('hurra-modal');if(!m)return;m.classList.add('open');m.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';if(window.hurraVideo)hurraVideo.abrir()}
+function closeHurra(){var m=document.getElementById('hurra-modal');if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');document.body.style.overflow='';if(window.hurraVideo)hurraVideo.cerrar()}
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeMarcha();closeHurra();}});
 </script>
 <div id="pwa-bar" role="region" aria-label="Instalar la app" hidden>
@@ -5077,5 +5077,40 @@ body:not(.locked) .nav-links a{font-weight:600!important}
 <style id="audio-marcha-2612">
 .marcha-audio{display:block;width:100%;height:48px;margin:6px 0 16px}
 </style>
+<style id="video-hurra-2612">
+#hv-box{position:fixed;left:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:200;width:150px;aspect-ratio:9/16;background:#000;border:1px solid rgba(85,153,198,.5);border-left:4px solid #5599c6;border-radius:3px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden;transition:width .22s ease}
+#hv-box[hidden]{display:none}
+#hv-box.big{width:min(300px,70vw)}
+#hv-box video{display:block;width:100%;height:100%;object-fit:cover;cursor:pointer}
+#hv-x{position:absolute;top:6px;right:6px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(16,38,60,.85);color:#f4f1ea;font:700 22px/1 system-ui,sans-serif;cursor:pointer}
+#hv-son{position:absolute;left:6px;right:6px;bottom:6px;border:0;border-radius:3px;background:rgba(16,38,60,.9);color:#f4f1ea;font:600 14px/1.2 'Montserrat',system-ui,sans-serif;padding:8px 6px;cursor:pointer}
+#hv-son[hidden],#hv-msg[hidden]{display:none}
+#hv-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#cddcea;font:600 14px/1.3 'Montserrat',system-ui,sans-serif}
+</style>
+<script id="video-hurra-2612">(function(){
+ var SRC='https://tfibvqaohjdbxjjatfnd.supabase.co/storage/v1/object/public/fotos/mwh0p10d-i5qldd.mp4',box,v,son,msg;
+ function crear(){if(box)return;box=document.createElement('div');box.id='hv-box';box.hidden=true;
+  box.innerHTML='<video playsinline preload="none" aria-label="Video del Hurra de la Promoción"></video><div id="hv-msg" hidden></div><button id="hv-son" type="button" hidden>🔊 Tocá para activar el sonido</button><button id="hv-x" type="button" aria-label="Cerrar video">×</button>';
+  document.body.appendChild(box);v=box.querySelector('video');son=box.querySelector('#hv-son');msg=box.querySelector('#hv-msg');
+  v.addEventListener('click',function(){box.classList.toggle('big')});
+  son.addEventListener('click',function(e){e.stopPropagation();v.muted=false;son.hidden=true;var p=v.play();if(p&&p.catch)p.catch(function(){})});
+  box.querySelector('#hv-x').addEventListener('click',function(e){e.stopPropagation();cerrar()});
+  v.addEventListener('ended',function(){box.classList.remove('big')});}
+ function arrancar(url){v.src=url;v.muted=false;son.hidden=true;msg.hidden=true;try{v.currentTime=0}catch(e){}
+  var p=v.play();if(p&&p.catch)p.catch(function(){v.muted=true;son.hidden=false;var q=v.play();if(q&&q.catch)q.catch(function(){})})}
+ function abrir(){crear();box.hidden=false;box.classList.remove('big');
+  var u=window.signedUrl?signedUrl(SRC):SRC;
+  if(u!==SRC){arrancar(u);return}
+  msg.textContent='Cargando video…';msg.hidden=false;
+  Promise.resolve(window.ensureSigned?ensureSigned([{src:SRC}]):false).then(function(){
+   if(box.hidden)return;var u2=window.signedUrl?signedUrl(SRC):SRC;
+   if(u2===SRC){msg.textContent='No se pudo cargar el video. Probá de nuevo.';return}arrancar(u2)})}
+ function cerrar(){if(!box)return;v.pause();try{v.currentTime=0}catch(e){}box.hidden=true;box.classList.remove('big')}
+ window.hurraVideo={abrir:abrir,cerrar:cerrar};
+ /* firma el enlace por adelantado, así el video arranca con sonido al tocar «El Hurra» */
+ function previo(){if(window.AUTH&&AUTH.token&&AUTH.token()&&window.ensureSigned)ensureSigned([{src:SRC}])}
+ document.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('.mark-hint-hurra'))previo()},true);
+ setTimeout(previo,4000);setInterval(previo,5*60*1000);
+})();</script>
 </body>
 </html>
