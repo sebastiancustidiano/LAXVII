@@ -5092,7 +5092,7 @@ body:not(.locked) .nav-links a{font-weight:600!important}
  function crear(){if(box)return;box=document.createElement('div');box.id='hv-box';box.hidden=true;
   box.innerHTML='<video playsinline preload="none" aria-label="Video del Hurra de la Promoción"></video><div id="hv-msg" hidden></div><button id="hv-son" type="button" hidden>🔊 Tocá para activar el sonido</button><button id="hv-x" type="button" aria-label="Cerrar video">×</button>';
   document.body.appendChild(box);v=box.querySelector('video');son=box.querySelector('#hv-son');msg=box.querySelector('#hv-msg');
-  v.addEventListener('click',function(){box.classList.toggle('big')});
+  /* toque: lo maneja mover-hurra-2612 */
   son.addEventListener('click',function(e){e.stopPropagation();v.muted=false;son.hidden=true;var p=v.play();if(p&&p.catch)p.catch(function(){})});
   box.querySelector('#hv-x').addEventListener('click',function(e){e.stopPropagation();cerrar()});
   v.addEventListener('ended',function(){box.classList.remove('big')});}
@@ -5106,11 +5106,37 @@ body:not(.locked) .nav-links a{font-weight:600!important}
    if(box.hidden)return;var u2=window.signedUrl?signedUrl(SRC):SRC;
    if(u2===SRC){msg.textContent='No se pudo cargar el video. Probá de nuevo.';return}arrancar(u2)})}
  function cerrar(){if(!box)return;v.pause();try{v.currentTime=0}catch(e){}box.hidden=true;box.classList.remove('big')}
- window.hurraVideo={abrir:abrir,cerrar:cerrar};
+ window.hurraVideo={abrir:abrir,cerrar:cerrar,caja:function(){return box}};
  /* firma el enlace por adelantado, así el video arranca con sonido al tocar «El Hurra» */
  function previo(){if(window.AUTH&&AUTH.token&&AUTH.token()&&window.ensureSigned)ensureSigned([{src:SRC}])}
  document.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('.mark-hint-hurra'))previo()},true);
  setTimeout(previo,4000);setInterval(previo,5*60*1000);
+})();</script>
+<style id="mover-hurra-2612">
+#hv-box{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#hv-box.moviendo{cursor:grabbing;transition:none;box-shadow:0 14px 34px rgba(0,0,0,.6)}
+#hv-box video{pointer-events:none}
+</style>
+<script id="mover-hurra-2612">(function(){
+ var pos=null;
+ function limitar(box){if(!pos)return;var w=box.offsetWidth,h=box.offsetHeight,m=6;
+  pos.x=Math.min(Math.max(m,pos.x),innerWidth-w-m);pos.y=Math.min(Math.max(m,pos.y),innerHeight-h-m);
+  box.style.left=pos.x+'px';box.style.top=pos.y+'px';box.style.bottom='auto'}
+ function preparar(){var box=window.hurraVideo&&hurraVideo.caja();if(!box||box.dataset.mov)return box;box.dataset.mov='1';
+  var ini=null;
+  box.addEventListener('pointerdown',function(e){if(e.target.closest('button'))return;var r=box.getBoundingClientRect();
+   ini={px:e.clientX,py:e.clientY,x:r.left,y:r.top,mov:false};try{box.setPointerCapture(e.pointerId)}catch(x){}});
+  box.addEventListener('pointermove',function(e){if(!ini)return;var dx=e.clientX-ini.px,dy=e.clientY-ini.py;
+   if(!ini.mov&&Math.abs(dx)+Math.abs(dy)<8)return;ini.mov=true;box.classList.add('moviendo');
+   pos={x:ini.x+dx,y:ini.y+dy};limitar(box)});
+  function soltar(e){if(!ini)return;var fue=ini.mov;ini=null;box.classList.remove('moviendo');
+   if(!fue&&!(e.target.closest&&e.target.closest('button'))){var r=box.getBoundingClientRect();if(!pos)pos={x:r.left,y:r.top};
+    box.classList.toggle('big');requestAnimationFrame(function(){limitar(box)});setTimeout(function(){limitar(box)},260)}}
+  box.addEventListener('pointerup',soltar);box.addEventListener('pointercancel',function(){ini=null;box.classList.remove('moviendo')});
+  return box}
+ var abrir0=window.hurraVideo&&hurraVideo.abrir;
+ if(abrir0)hurraVideo.abrir=function(){abrir0();var box=preparar();if(box&&pos)limitar(box)};
+ addEventListener('resize',function(){var box=window.hurraVideo&&hurraVideo.caja();if(box&&!box.hidden)limitar(box)});
 })();</script>
 </body>
 </html>
