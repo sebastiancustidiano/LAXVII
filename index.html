@@ -5121,7 +5121,7 @@ body:not(.locked) .nav-links a{font-weight:600!important}
  var pos=null;
  function limitar(box){if(!pos)return;var w=box.offsetWidth,h=box.offsetHeight,m=6;
   pos.x=Math.min(Math.max(m,pos.x),innerWidth-w-m);pos.y=Math.min(Math.max(m,pos.y),innerHeight-h-m);
-  box.style.left=pos.x+'px';box.style.top=pos.y+'px';box.style.bottom='auto'}
+  box.style.left=pos.x+'px';box.style.top=pos.y+'px';box.style.bottom='auto';box.style.right='auto'}
  function preparar(){var box=window.hurraVideo&&hurraVideo.caja();if(!box||box.dataset.mov)return box;box.dataset.mov='1';
   var ini=null;
   box.addEventListener('pointerdown',function(e){if(e.target.closest('button'))return;var r=box.getBoundingClientRect();
@@ -5138,5 +5138,6 @@ body:not(.locked) .nav-links a{font-weight:600!important}
  if(abrir0)hurraVideo.abrir=function(){abrir0();var box=preparar();if(box&&pos)limitar(box)};
  addEventListener('resize',function(){var box=window.hurraVideo&&hurraVideo.caja();if(box&&!box.hidden)limitar(box)});
 })();</script>
+<style id="derecha-hurra-2612">#hv-box{left:auto;right:12px}</style>
 </body>
 </html>
