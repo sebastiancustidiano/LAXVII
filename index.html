@@ -4231,6 +4231,7 @@ function fundCompute(cfg, movs){
       <span class="marcha-eyebrow">PROMOCIÓN XVII · ALMIRANTE STORNI</span>
       <h2 id="marcha-title">La Marcha de la Promoción</h2>
     </div>
+    <audio id="marcha-audio" class="marcha-audio" src="marcha.mp3" preload="none" controls controlslist="nodownload"></audio>
     <div class="marcha-lyrics"><p class="coro">Honor, honor, honor y gloria.<br>Honor, honor, honor y gloria.<br>Honor, honor, honor y gloria.<br>La Decimoseptima Promoción.</p><p>El cielo con sus nubes<br>y el mar con su cantar,<br>el viento y la brisa<br>nuestra insignia hace flamear.<br>Por siempre y por los siglos<br>nuestro lema triunfará:<br>la Decimoseptima Promoción.</p><p>Reunidos como hermanos es toda una promoción,<br>es todo nuestro anhelo<br>que nos causa sensación.<br>Vayamos todos juntos<br>a cantar con emoción<br>versos de fraternidad.</p><p class="coro">Honor, honor, honor y gloria.<br>Honor, honor, honor y gloria.<br>Honor, honor, honor y gloria.<br>La Decimoseptima Promoción.</p><p>Reunidos aquí estamos<br>entonando esta canción,<br>unamos nuestras voces<br>con el grito de la unión.<br>Cantemos como hermanos<br>este canto de amistad.<br>La Decimoseptima Promoción.</p><p>No hay valles ni montañas<br>que nos puedan impedir,<br>llevar a nuestra insignia<br>hasta sólo conseguir:<br>unir a nuestras voces<br>y luchar hasta morir.<br>La Decimoseptima Promoción.</p><p class="coro">Honor, honor, honor y gloria.<br>Honor, honor, honor y gloria.<br>Honor, honor, honor y gloria.<br>La Decimoseptima Promoción.</p></div>
   </div>
 </div>
@@ -4245,8 +4246,8 @@ function fundCompute(cfg, movs){
   </div>
 </div>
 <script>
-function openMarcha(){var m=document.getElementById('marcha-modal');if(!m)return;m.classList.add('open');m.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';}
-function closeMarcha(){var m=document.getElementById('marcha-modal');if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');document.body.style.overflow='';}
+function openMarcha(){var m=document.getElementById('marcha-modal');if(!m)return;m.classList.add('open');m.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';var a=document.getElementById('marcha-audio');if(a){try{a.currentTime=0}catch(e){}var p=a.play();if(p&&p.catch)p.catch(function(){})}}
+function closeMarcha(){var m=document.getElementById('marcha-modal');if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');document.body.style.overflow='';var a=document.getElementById('marcha-audio');if(a){a.pause();try{a.currentTime=0}catch(e){}}}
 function openHurra(){var m=document.getElementById('hurra-modal');if(!m)return;m.classList.add('open');m.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';}
 function closeHurra(){var m=document.getElementById('hurra-modal');if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');document.body.style.overflow='';}
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeMarcha();closeHurra();}});
@@ -5072,6 +5073,9 @@ body:not(.locked) .urb-go{font-weight:700!important}
 /* barra superior: letra grande y gruesa también en PC */
 @media(min-width:1000px){body:not(.locked) .nav-links a{font-size:16px!important;font-weight:600!important;padding:7px 10px!important}}
 body:not(.locked) .nav-links a{font-weight:600!important}
+</style>
+<style id="audio-marcha-2612">
+.marcha-audio{display:block;width:100%;height:48px;margin:6px 0 16px}
 </style>
 </body>
 </html>
