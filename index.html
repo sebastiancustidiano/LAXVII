@@ -3651,7 +3651,7 @@ const memOpen=new Set();/* memoria-0912: las abiertas siguen abiertas al redibuj
 mem.addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.mid;if(id)memOpen[e.target.open?'add':'delete'](id)},true);
 function renderMemorial(){
  const admin=isAdmin(),dead=names.filter(n=>(state.profiles[n]||{}).memorial);
- let html='<p class="eyebrow">LOS QUE NOS ACOMPAÑAN DESDE OTRO LADO</p><h2>En memoria 🕯️</h2><p class="intro mem-verse" style="font-family:\'IBM Plex Serif\',Georgia,serif;font-style:italic;font-size:var(--f17,17px);line-height:1.7;margin:10px 0 18px">Y si la muerte quiebra<br>tu vida al filo de una madrugada,<br>perdurará tu nombre<br>entre los héroes de la patria amada.</p>';
+ let html='<p class="eyebrow">LOS QUE NOS ACOMPAÑAN DESDE OTRO LADO</p><h2>En memoria <span class="am-vela" role="button" tabindex="0" aria-label="Escuchar música" title="Tocá la vela para escuchar">🕯️</span></h2><p class="intro mem-verse" style="font-family:\'IBM Plex Serif\',Georgia,serif;font-style:italic;font-size:var(--f17,17px);line-height:1.7;margin:10px 0 18px">Y si la muerte quiebra<br>tu vida al filo de una madrugada,<br>perdurará tu nombre<br>entre los héroes de la patria amada.</p>';
  if(admin){html+='<div class="upload-box"><h3>Administración · fallecidos</h3><div class="form-grid"><label class="field">Compañero<select id="mem-pick">'+names.map(n=>'<option value="'+esc(n)+'">'+esc(dispName(n))+'</option>').join('')+'</select></label><label class="field">Nacimiento – fallecimiento (ej. 12/03/1979 – 05/08/2023)<input id="mem-years" maxlength="40"></label></div><div class="mi-row"><button class="primary" id="mem-mark">Marcar en memoria</button><button class="secondary" id="mem-unmark">Quitar marca</button></div></div>';}
  if(!dead.length){html+='<div class="empty"><span class="empty-icon">🕯️</span><b>Sin registros</b><span>'+(admin?'Marcá a un compañero desde Administración.':'Un homenaje silencioso, por ahora.')+'</span></div>';}
  else{html+='<div class="mem-grid">'+dead.map(n=>{const p=state.profiles[n]||{},tr=(state.tributes||[]).filter(t=>t.pkey===n);return '<div class="mem-card"><details data-mid="'+esc(n)+'"'+(memOpen.has(n)?' open':'')+'><summary><div><div class="mem-name">'+esc(dispName(n))+' 🕯️</div>'+(p.years?'<div class="mem-years">'+esc(p.years)+'</div>':'')+'</div></summary><div class="mem-body"><div class="tributes">'+(tr.length?tr.map(t=>'<div class="tribute"><b>'+esc(t.author)+'</b> · <small class="muted">'+stamp(t.created)+'</small><br>'+esc(t.text)+(admin?' <button class="plain danger" data-del-trib="'+esc(t.id)+'">Quitar</button>':'')+'</div>').join(''):'<p class="muted" style="font-size:var(--f12_5,12.5px)">Dejale la primera dedicatoria.</p>')+'</div><form class="mem-form" data-trib-for="'+esc(n)+'"><div class="mi-row"><input class="t-auth" placeholder="Tu nombre" maxlength="80" required><input class="t-text" placeholder="Unas palabras para dedicarle" maxlength="600" required><button class="primary">Dedicar</button></div></form></div></details></div>';}).join('')+'</div>';}
@@ -5139,5 +5139,28 @@ body:not(.locked) .nav-links a{font-weight:600!important}
  addEventListener('resize',function(){var box=window.hurraVideo&&hurraVideo.caja();if(box&&!box.hidden)limitar(box)});
 })();</script>
 <style id="derecha-hurra-2612">#hv-box{left:auto;right:12px}</style>
+<style id="audio-memoria-2612">
+#memoria .am-vela{display:inline-block;cursor:pointer;padding:2px 6px;border-radius:50%;transition:transform .2s ease,filter .2s ease;-webkit-tap-highlight-color:transparent}
+#memoria .am-vela:hover,#memoria .am-vela:focus-visible{transform:scale(1.15)}
+#memoria .am-vela.on{animation:amLlama 1.6s ease-in-out infinite;filter:drop-shadow(0 0 8px rgba(255,190,90,.9))}
+@keyframes amLlama{0%,100%{transform:scale(1.05)}50%{transform:scale(1.2)}}
+@media(prefers-reduced-motion:reduce){#memoria .am-vela.on{animation:none}}
+</style>
+<script id="audio-memoria-2612">(function(){
+ var a=new Audio();a.preload='none';a.src='memoria.mp3';
+ function velas(){return document.querySelectorAll('#memoria .am-vela')}
+ function pinta(){var on=!a.paused;velas().forEach(function(v){v.classList.toggle('on',on);v.setAttribute('aria-label',on?'Pausar música':'Escuchar música');v.setAttribute('aria-pressed',on?'true':'false')})}
+ a.addEventListener('play',pinta);a.addEventListener('pause',pinta);a.addEventListener('ended',pinta);
+ function alternar(){if(a.paused){var p=a.play();if(p&&p.catch)p.catch(function(){})}else a.pause()}
+ document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#memoria .am-vela'))alternar()});
+ document.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('#memoria .am-vela')){e.preventDefault();alternar()}});
+ /* la sección se redibuja: mantener el brillo de la vela */
+ new MutationObserver(function(){if(!a.paused)pinta()}).observe(document.body,{childList:true,subtree:true});
+ var antes='';
+ function revisar(){var pg=document.body.classList.contains('locked')?'':(document.body.dataset.pg||'');
+  if(pg===antes)return;var era=antes;antes=pg;
+  if(era==='memoria'&&pg!=='memoria'){a.pause();try{a.currentTime=0}catch(e){}}}
+ new MutationObserver(revisar).observe(document.body,{attributes:true,attributeFilter:['data-pg','class']});revisar();
+})();</script>
 </body>
 </html>
