@@ -1460,6 +1460,7 @@ const $=id=>document.getElementById(id);
   const saveSign=()=>{try{localStorage.setItem(FKEY,JSON.stringify(SIGN))}catch(e){}};
   const pathOf=u=>{const m=/\/storage\/v1\/object\/(?:public|sign|authenticated)\/fotos\/([^?]+)/.exec(u||'');return m?decodeURIComponent(m[1]):null};
   window.signedUrl=u=>{const e=SIGN[u];return e&&e.exp>Date.now()?e.url:u};
+  /* firma-video-2612 */window.firmarUno=async function(u){const p=pathOf(u);if(!p)throw new Error('enlace no válido');if(!token())throw new Error('sesión no iniciada');const e=SIGN[u];if(e&&e.exp>Date.now()+300000)return e.url;const r=await fetch(URL_+'/storage/v1/object/sign/fotos/'+p.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token(),'Content-Type':'application/json'},body:JSON.stringify({expiresIn:604800})});let j=null;try{j=await r.json()}catch(x){}const su=j&&(j.signedURL||j.signedUrl);if(!r.ok||!su)throw new Error((j&&(j.message||j.error))||('HTTP '+r.status));const url=URL_+'/storage/v1'+su;SIGN[u]={url:url,exp:Date.now()+604800000-3600000};saveSign();return url};
   window.ensureSigned=async function(photos){
     if(!token())return false;
     const need=[...new Set((photos||[]).flatMap(p=>p?[p.src,p.thumb,p.poster]:[]).filter(u=>pathOf(u)&&!(SIGN[u]&&SIGN[u].exp>Date.now()+300000)))];
@@ -5095,16 +5096,18 @@ body:not(.locked) .nav-links a{font-weight:600!important}
   /* toque: lo maneja mover-hurra-2612 */
   son.addEventListener('click',function(e){e.stopPropagation();v.muted=false;son.hidden=true;var p=v.play();if(p&&p.catch)p.catch(function(){})});
   box.querySelector('#hv-x').addEventListener('click',function(e){e.stopPropagation();cerrar()});
-  v.addEventListener('ended',function(){box.classList.remove('big')});}
+  v.addEventListener('ended',function(){box.classList.remove('big')});v.addEventListener('error',function(){if(box.hidden||!v.getAttribute('src'))return;var c=v.error&&v.error.code;msg.innerHTML='No se pudo reproducir el video'+(c?' (código '+c+')':'')+'.<br><button type="button" id="hv-re">Reintentar</button>';msg.hidden=false;var b=document.getElementById('hv-re');if(b)b.onclick=function(e){e.stopPropagation();v.removeAttribute('src');cargar()}});}
  function arrancar(url){v.src=url;v.muted=false;son.hidden=true;msg.hidden=true;try{v.currentTime=0}catch(e){}
   var p=v.play();if(p&&p.catch)p.catch(function(){v.muted=true;son.hidden=false;var q=v.play();if(q&&q.catch)q.catch(function(){})})}
  function abrir(){crear();box.hidden=false;box.classList.remove('big');
   var u=window.signedUrl?signedUrl(SRC):SRC;
   if(u!==SRC){arrancar(u);return}
-  msg.textContent='Cargando video…';msg.hidden=false;
-  Promise.resolve(window.ensureSigned?ensureSigned([{src:SRC}]):false).then(function(){
-   if(box.hidden)return;var u2=window.signedUrl?signedUrl(SRC):SRC;
-   if(u2===SRC){msg.textContent='No se pudo cargar el video. Probá de nuevo.';return}arrancar(u2)})}
+  cargar()}
+ function cargar(){msg.innerHTML='Cargando video…';msg.hidden=false;
+  var f=window.firmarUno?firmarUno(SRC):Promise.reject(new Error('falta la firma'));
+  f.then(function(url){if(!box.hidden)arrancar(url)},function(err){if(box.hidden)return;
+   msg.innerHTML='No se pudo cargar el video.<br><small>'+String(err&&err.message||err).replace(/[<>&]/g,'')+'</small><br><button type="button" id="hv-re">Reintentar</button>';
+   var b=document.getElementById('hv-re');if(b)b.onclick=function(e){e.stopPropagation();cargar()}})}
  function cerrar(){if(!box)return;v.pause();try{v.currentTime=0}catch(e){}box.hidden=true;box.classList.remove('big')}
  window.hurraVideo={abrir:abrir,cerrar:cerrar,caja:function(){return box}};
  /* firma el enlace por adelantado, así el video arranca con sonido al tocar «El Hurra» */
@@ -5182,5 +5185,10 @@ body:not(.locked) .nav-links a{font-weight:600!important}
 @media(prefers-reduced-motion:reduce){#memoria .vl-llama,#memoria .vl-halo{animation:none}}
 </style>
 <style id="icono-vela-2612"></style>
+<style id="firma-video-2612">
+#hv-msg{flex-direction:column;gap:8px;pointer-events:auto}
+#hv-msg small{font-weight:500;color:#9bb6ce;font-size:12px;word-break:break-word}
+#hv-re{margin-top:4px;padding:8px 14px;border:1px solid #5599c6;border-radius:3px;background:#10263c;color:#f4f1ea;font:700 14px 'Montserrat',system-ui,sans-serif;cursor:pointer}
+</style>
 </body>
 </html>
