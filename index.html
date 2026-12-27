@@ -3651,7 +3651,7 @@ const memOpen=new Set();/* memoria-0912: las abiertas siguen abiertas al redibuj
 mem.addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.mid;if(id)memOpen[e.target.open?'add':'delete'](id)},true);
 function renderMemorial(){
  const admin=isAdmin(),dead=names.filter(n=>(state.profiles[n]||{}).memorial);
- let html='<p class="eyebrow">LOS QUE NOS ACOMPAÑAN DESDE OTRO LADO</p><h2>En memoria <span class="am-vela" role="button" tabindex="0" aria-label="Escuchar música" title="Tocá la vela para escuchar">🕯️</span></h2><p class="intro mem-verse" style="font-family:\'IBM Plex Serif\',Georgia,serif;font-style:italic;font-size:var(--f17,17px);line-height:1.7;margin:10px 0 18px">Y si la muerte quiebra<br>tu vida al filo de una madrugada,<br>perdurará tu nombre<br>entre los héroes de la patria amada.</p>';
+ let html='<p class="eyebrow">LOS QUE NOS ACOMPAÑAN DESDE OTRO LADO</p><h2>En memoria <span class="am-vela" role="button" tabindex="0" aria-label="Escuchar música" title="Tocá la vela para escuchar"><svg class="vl-svg" viewBox="0 0 40 64" aria-hidden="true"><ellipse class="vl-halo" cx="20" cy="16" rx="13" ry="15"></ellipse><g class="vl-llama"><path class="vl-fuego" d="M20 3C24 10 27 13 27 19a7 7 0 0 1-14 0c0-6 3-9 7-16z"></path><path class="vl-nucleo" d="M20 11c2 4 3.5 5.5 3.5 8.5a3.5 3.5 0 0 1-7 0c0-3 1.5-4.5 3.5-8.5z"></path></g><line class="vl-pabilo" x1="20" y1="22" x2="20" y2="27"></line><rect class="vl-cuerpo" x="12" y="27" width="16" height="33" rx="2"></rect><path class="vl-cera" d="M12 30c3 0 3 5 6 5s2-5 5-5 2 3 5 3v-4H12z"></path></svg></span></h2><p class="intro mem-verse" style="font-family:\'IBM Plex Serif\',Georgia,serif;font-style:italic;font-size:var(--f17,17px);line-height:1.7;margin:10px 0 18px">Y si la muerte quiebra<br>tu vida al filo de una madrugada,<br>perdurará tu nombre<br>entre los héroes de la patria amada.</p>';
  if(admin){html+='<div class="upload-box"><h3>Administración · fallecidos</h3><div class="form-grid"><label class="field">Compañero<select id="mem-pick">'+names.map(n=>'<option value="'+esc(n)+'">'+esc(dispName(n))+'</option>').join('')+'</select></label><label class="field">Nacimiento – fallecimiento (ej. 12/03/1979 – 05/08/2023)<input id="mem-years" maxlength="40"></label></div><div class="mi-row"><button class="primary" id="mem-mark">Marcar en memoria</button><button class="secondary" id="mem-unmark">Quitar marca</button></div></div>';}
  if(!dead.length){html+='<div class="empty"><span class="empty-icon">🕯️</span><b>Sin registros</b><span>'+(admin?'Marcá a un compañero desde Administración.':'Un homenaje silencioso, por ahora.')+'</span></div>';}
  else{html+='<div class="mem-grid">'+dead.map(n=>{const p=state.profiles[n]||{},tr=(state.tributes||[]).filter(t=>t.pkey===n);return '<div class="mem-card"><details data-mid="'+esc(n)+'"'+(memOpen.has(n)?' open':'')+'><summary><div><div class="mem-name">'+esc(dispName(n))+' 🕯️</div>'+(p.years?'<div class="mem-years">'+esc(p.years)+'</div>':'')+'</div></summary><div class="mem-body"><div class="tributes">'+(tr.length?tr.map(t=>'<div class="tribute"><b>'+esc(t.author)+'</b> · <small class="muted">'+stamp(t.created)+'</small><br>'+esc(t.text)+(admin?' <button class="plain danger" data-del-trib="'+esc(t.id)+'">Quitar</button>':'')+'</div>').join(''):'<p class="muted" style="font-size:var(--f12_5,12.5px)">Dejale la primera dedicatoria.</p>')+'</div><form class="mem-form" data-trib-for="'+esc(n)+'"><div class="mi-row"><input class="t-auth" placeholder="Tu nombre" maxlength="80" required><input class="t-text" placeholder="Unas palabras para dedicarle" maxlength="600" required><button class="primary">Dedicar</button></div></form></div></details></div>';}).join('')+'</div>';}
@@ -5162,5 +5162,24 @@ body:not(.locked) .nav-links a{font-weight:600!important}
   if(era==='memoria'&&pg!=='memoria'){a.pause();try{a.currentTime=0}catch(e){}}}
  new MutationObserver(revisar).observe(document.body,{attributes:true,attributeFilter:['data-pg','class']});revisar();
 })();</script>
+<style id="vela-2612">
+#memoria .am-vela{padding:0 4px;border-radius:0;vertical-align:-0.18em;line-height:0}
+#memoria .am-vela .vl-svg{width:auto;height:1.53em;display:inline-block;overflow:visible}
+#memoria .vl-cuerpo{fill:#f4f1ea;stroke:#d9cfb8;stroke-width:1}
+#memoria .vl-cera{fill:#e8e0cc}
+#memoria .vl-pabilo{stroke:#3a2e22;stroke-width:1.6;stroke-linecap:round}
+#memoria .vl-fuego{fill:#f6a21a}
+#memoria .vl-nucleo{fill:#fff3b0}
+#memoria .vl-halo{fill:rgba(255,190,90,.22);transform-box:fill-box;transform-origin:center;animation:vlHalo 2.4s ease-in-out infinite}
+#memoria .vl-llama{transform-box:fill-box;transform-origin:50% 100%;animation:vlLlama 1.3s ease-in-out infinite}
+@keyframes vlLlama{0%,100%{transform:rotate(-5deg) scale(1,1)}25%{transform:rotate(4deg) scale(.94,1.08)}50%{transform:rotate(-1deg) scale(1.03,.95)}75%{transform:rotate(5deg) scale(.97,1.06)}}
+@keyframes vlHalo{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+/* sonando: llama más viva y halo más fuerte (sin agrandar toda la vela) */
+#memoria .am-vela.on{animation:none;filter:drop-shadow(0 0 10px rgba(255,190,90,.95))}
+#memoria .am-vela.on .vl-llama{animation-duration:.8s}
+#memoria .am-vela.on .vl-halo{fill:rgba(255,190,90,.38)}
+#memoria .am-vela:hover,#memoria .am-vela:focus-visible{transform:scale(1.08)}
+@media(prefers-reduced-motion:reduce){#memoria .vl-llama,#memoria .vl-halo{animation:none}}
+</style>
 </body>
 </html>
