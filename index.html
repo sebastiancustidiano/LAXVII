@@ -2067,7 +2067,7 @@ const maxInst=Math.max(...DATA.inst.map(i=>i.val));
   function pintaCap(){const w=$('hgan-cap'),p=L[act];if(!CAP){w.hidden=true;return}
     const hay=CAP.has(p.f);w.hidden=!hay&&!adm;if(w.dataset.k===p.f+hay)return;w.dataset.k=p.f+hay;w.innerHTML='';
     if(hay||adm){const b=document.createElement('button');b.type='button';b.className=hay?'cap-ver':'cap-mas';b.textContent=hay?'Ver captura del broker · '+dc(p.f):'＋ Agregar captura · '+dc(p.f);b.onclick=()=>hay?abrirCap(p):elegir(p);w.append(b)}}
-  function filas(){$('hgan-tab').querySelectorAll('[data-f]').forEach(d=>{const hay=!!CAP&&CAP.has(d.dataset.f);let b=d.querySelector('button');if(hay&&!b){b=document.createElement('button');b.type='button';b.className='cap-fila';b.textContent='Ver captura';b.onclick=()=>abrirCap(L.find(p=>p.f===d.dataset.f));d.append(b)}else if(!hay&&b)b.remove()})}
+  function filas(){$('hgan-tab').querySelectorAll('[data-f]').forEach(d=>{const hay=!!CAP&&CAP.has(d.dataset.f);const m=d.querySelector('b');let b=m.querySelector('button');if(hay&&!b){const t=m.textContent;b=document.createElement('button');b.type='button';b.className='cap-fila';b.setAttribute('aria-label',t+' · ver captura del broker del '+dm(d.dataset.f));b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 7.5h4L9 4.5h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.6"/></svg>';b.append(t);b.onclick=()=>abrirCap(L.find(p=>p.f===d.dataset.f));m.replaceChildren(b)}else if(!hay&&b)m.textContent=b.textContent})}   /* capfila-3112 */
   const refresca=()=>{$('hgan-cap').dataset.k='';ver(act);filas()};
   function caja(p,titulo){let d=$('cap-dlg');if(!d){d=document.createElement('dialog');d.id='cap-dlg';d.setAttribute('aria-labelledby','cap-h');document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}
     const v=(DATA.hval||[]).filter(x=>x.f<=p.f).pop();
@@ -5307,9 +5307,9 @@ body:not(.locked) .nav-links a{font-weight:600!important}
 #hv-re{margin-top:4px;padding:8px 14px;border:1px solid #5599c6;border-radius:3px;background:#10263c;color:#f4f1ea;font:700 14px 'Montserrat',system-ui,sans-serif;cursor:pointer}
 </style>
 <style id="capturas-3112">#hgan-cap{margin-top:12px}#hgan-cap[hidden]{display:none}
-#hgan-cap button,#cap-dlg button,#hgan-tab .cap-fila{font-family:inherit;font-size:18px;font-weight:700;line-height:1.25;min-height:50px;padding:10px 18px;border-radius:14px;border:2px solid var(--navy,#0f2b46);cursor:pointer;background:#fff;color:var(--navy,#0f2b46)}
+#hgan-cap button,#cap-dlg button{font-family:inherit;font-size:18px;font-weight:700;line-height:1.25;min-height:50px;padding:10px 18px;border-radius:14px;border:2px solid var(--navy,#0f2b46);cursor:pointer;background:#fff;color:var(--navy,#0f2b46)}
 #hgan-cap button{width:100%}#hgan-cap .cap-ver,#cap-dlg .cap-ver{background:var(--navy,#0f2b46);color:#fff}
-#hgan-tab>div{flex-wrap:wrap;align-items:center}#hgan-tab .cap-fila{flex:1 0 100%;min-height:46px;font-size:17px}
+#hgan-tab{padding-right:14px}#hgan-tab>div{align-items:center;min-height:44px;box-sizing:border-box}#hgan-tab .cap-fila{display:inline-flex;align-items:center;gap:7px;min-height:40px;margin:-4px 0;padding:4px 10px;border:2px solid currentColor;border-radius:10px;background:#fff;color:inherit;font-family:inherit;font-size:inherit;font-weight:700;line-height:1.2;white-space:nowrap;cursor:pointer}
 #cap-dlg{width:min(620px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 20px);margin:auto;padding:0;border:0;border-radius:18px;background:#fbf7f0;color:#1d2a36;overflow:auto;overscroll-behavior:contain}
 #cap-dlg::backdrop{background:rgba(10,25,42,.78)}#cap-dlg .cap-in{padding:0 16px 18px}
 #cap-dlg header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 -16px 8px;padding:12px 16px;background:#fbf7f0;border-bottom:1px solid #e3d9c6}
