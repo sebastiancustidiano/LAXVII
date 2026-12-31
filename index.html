@@ -874,6 +874,7 @@ footer{margin-top:26px; text-align:center; font-size:var(--f12,12px); color:var(
     <h2>Ganancia acumulada en el tiempo</h2>
     <p id="hgan-tx" role="status"></p>
     <div class="chart-wrap" id="hgan"></div>
+    <div id="hgan-cap" hidden></div>
     <details id="hgan-det"><summary>Ver los valores</summary><div id="hgan-tab"></div></details>
   </section>
 
@@ -2056,12 +2057,44 @@ const maxInst=Math.max(...DATA.inst.map(i=>i.val));
     <defs><clipPath id="hg-p"><rect x="0" y="0" width="${W}" height="${z}"/></clipPath><clipPath id="hg-n"><rect x="0" y="${z+1.4}" width="${W}" height="${H-z}"/></clipPath></defs>${grid}
     ${[['p','good'],['n','bad']].map(k=>`<g clip-path="url(#hg-${k[0]})"><path d="${ar}" fill="var(--${k[1]})" opacity=".13"/><path d="${li}" fill="none" stroke="var(--${k[1]})" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g>`).join('')}
     <line id="hg-x" y1="${pt}" y2="${H-pb}" stroke="var(--muted)" stroke-dasharray="3 3"/>${pts}<circle id="hg-c" r="6.5" stroke="var(--surface)" stroke-width="2"/>${xl}</svg>`;
+  /* capturas-3112: captura del broker por día. Ven quienes tienen Fondo; carga solo el admin (lo controla la base) */
+  let act=n-1, fijo=n-1, CAP=null;
+  const adm=!!(window.AUTH&&AUTH.isAdmin())&&!window.GESTION_ARCHIVO, ges=String(window.GESTION_ARCHIVO||window.GESTION_ACTUAL||'');
+  const capReq=async(q,o)=>{o=o||{};const r=await fetch('https://tfibvqaohjdbxjjatfnd.supabase.co/rest/v1/fund_capturas'+q,{method:o.method||'GET',headers:Object.assign({apikey:'sb_publishable_i-idZRBYTiKgluFEWvSdFA_K9em3MkU',Authorization:'Bearer '+AUTH.token(),'Content-Type':'application/json'},o.headers||{}),body:o.body});
+    if(!r.ok){let j={};try{j=await r.json()}catch(e){}throw new Error(j.message||('HTTP '+r.status))}return r.status===204||r.status===201?null:r.json()};
+  const fil=f=>'?gestion=eq.'+encodeURIComponent(ges)+'&f=eq.'+f, c2=v=>'$'+new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Math.abs(v));
+  const gTx=p=>(p.g<0?'Pérdida −':'Ganancia '+(p.g>0?'+':''))+c2(p.g);
+  function pintaCap(){const w=$('hgan-cap'),p=L[act];if(!CAP){w.hidden=true;return}
+    const hay=CAP.has(p.f);w.hidden=!hay&&!adm;if(w.dataset.k===p.f+hay)return;w.dataset.k=p.f+hay;w.innerHTML='';
+    if(hay||adm){const b=document.createElement('button');b.type='button';b.className=hay?'cap-ver':'cap-mas';b.textContent=hay?'Ver captura del broker · '+dc(p.f):'＋ Agregar captura · '+dc(p.f);b.onclick=()=>hay?abrirCap(p):elegir(p);w.append(b)}}
+  function filas(){$('hgan-tab').querySelectorAll('[data-f]').forEach(d=>{const hay=!!CAP&&CAP.has(d.dataset.f);let b=d.querySelector('button');if(hay&&!b){b=document.createElement('button');b.type='button';b.className='cap-fila';b.textContent='Ver captura';b.onclick=()=>abrirCap(L.find(p=>p.f===d.dataset.f));d.append(b)}else if(!hay&&b)b.remove()})}
+  const refresca=()=>{$('hgan-cap').dataset.k='';ver(act);filas()};
+  function caja(p,titulo){let d=$('cap-dlg');if(!d){d=document.createElement('dialog');d.id='cap-dlg';d.setAttribute('aria-labelledby','cap-h');document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}
+    const v=(DATA.hval||[]).filter(x=>x.f<=p.f).pop();
+    d.innerHTML='<div class="cap-in"><header><h2 id="cap-h"></h2><button type="button" class="cap-x">Cerrar</button></header><p class="cap-w"><span>En la web</span><b class="'+(p.g<0?'neg':'pos')+'">'+gTx(p)+'</b></p>'+(v?'<p class="cap-w"><span>Valor del fondo</span><b>'+c2(v.v)+'</b></p>':'')+'<p class="cap-n" hidden></p><div class="cap-b"></div><p class="cap-m" role="status"></p><div class="cap-a"></div></div>';
+    d.querySelector('h2').textContent=titulo+' · '+dm(p.f);d.querySelector('.cap-x').onclick=()=>d.close();if(!d.open)d.showModal();d.scrollTop=0;return d}
+  const foto=(d,u,p)=>{const i=new Image();i.alt='Captura del broker del '+dm(p.f);i.src=u;d.querySelector('.cap-b').replaceChildren(i)};
+  const boton=(d,t,k,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.className=k;b.onclick=()=>fn(b);d.querySelector('.cap-a').append(b);return b};
+  async function abrirCap(p){const d=caja(p,'Broker'),m=d.querySelector('.cap-m'),h=d.querySelector('header');m.textContent='Cargando la captura…';
+    try{const x=(await capReq(fil(p.f)+'&select=img,nota'))[0];if(!h.isConnected)return;if(!x)throw new Error('ya no está cargada');m.textContent='';const q=d.querySelector('.cap-n');q.textContent=x.nota||'';q.hidden=!x.nota;foto(d,x.img,p);
+      if(adm){boton(d,'Cambiar captura o nota','cap-mas',()=>editar(p,x.img,x.nota));
+        boton(d,'Quitar','cap-q',async b=>{if(!confirm('¿Quitar la captura del '+dm(p.f)+'?'))return;b.disabled=true;try{await capReq(fil(p.f),{method:'DELETE'});CAP.delete(p.f);d.close();refresca()}catch(e){b.disabled=false;m.textContent='No se pudo quitar: '+e.message}})}
+    }catch(e){if(h.isConnected)m.textContent='No se pudo abrir la captura: '+e.message}}
+  const achicar=async file=>{const u=URL.createObjectURL(file);try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,1080/i.naturalWidth,3000/i.naturalHeight),cv=document.createElement('canvas');cv.width=Math.round(i.naturalWidth*k);cv.height=Math.round(i.naturalHeight*k);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(i,0,0,cv.width,cv.height);
+      for(const q of [.85,.7,.5]){let o=cv.toDataURL('image/webp',q);if(!o.startsWith('data:image/webp'))o=cv.toDataURL('image/jpeg',q);if(o.length<1900000)return o}throw new Error('la imagen es muy pesada')}finally{URL.revokeObjectURL(u)}};
+  function elegir(p,nota){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{if(!i.files[0])return;try{editar(p,await achicar(i.files[0]),nota)}catch(e){caja(p,'Captura').querySelector('.cap-m').textContent='No se pudo leer la imagen. Probá con otra captura.'}};i.click()}
+  function editar(p,img,nota){const d=caja(p,CAP.has(p.f)?'Cambiar captura':'Agregar captura'),m=d.querySelector('.cap-m');foto(d,img,p);
+    const l=document.createElement('label');l.className='cap-l';l.textContent='Nota para los compañeros (opcional)';const t=document.createElement('textarea');t.maxLength=300;t.rows=6;t.value=nota||'';l.append(t);d.querySelector('.cap-b').before(l);
+    boton(d,'Guardar captura','cap-ver',async b=>{b.disabled=true;m.textContent='Guardando…';try{await capReq('?on_conflict=gestion,f',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({gestion:ges,f:p.f,img:img,nota:t.value.trim(),updated_at:new Date().toISOString()})});CAP.add(p.f);refresca();abrirCap(p)}catch(e){b.disabled=false;m.textContent='No se guardó: '+e.message}});
+    boton(d,'Elegir otra imagen','cap-mas',()=>elegir(p,t.value))}
+  if(ges&&window.AUTH&&AUTH.token())capReq('?gestion=eq.'+encodeURIComponent(ges)+'&select=f').then(x=>{CAP=new Set(x.map(y=>y.f));refresca()}).catch(e=>console.warn('capturas',e));
   const ver=i=>{const p=L[i];$('hgan-tx').innerHTML='<span>'+dm(p.f)+'</span> <b class="'+(p.g<0?'neg':'pos')+'">'+(p.g<0?'Pérdida ':'Ganancia ')+sig(p.g,money)+'</b>';
-    const x=$('hg-x'),o=$('hg-c');x.setAttribute('x1',X(i));x.setAttribute('x2',X(i));o.setAttribute('cx',X(i));o.setAttribute('cy',Y(p.g));o.setAttribute('fill',col(p.g))};
-  const sv=$('hgan').firstElementChild, mv=e=>{const q=sv.getBoundingClientRect(),x=(e.clientX-q.left)*W/q.width;let k=0;for(let i=1;i<n;i++)if(Math.abs(X(i)-x)<Math.abs(X(k)-x))k=i;ver(k)};
-  sv.addEventListener('pointermove',mv);sv.addEventListener('pointerdown',mv);sv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')ver(n-1)});
+    const x=$('hg-x'),o=$('hg-c');x.setAttribute('x1',X(i));x.setAttribute('x2',X(i));o.setAttribute('cx',X(i));o.setAttribute('cy',Y(p.g));o.setAttribute('fill',col(p.g));act=i;pintaCap()};
+  const sv=$('hgan').firstElementChild, mv=e=>{const q=sv.getBoundingClientRect(),x=(e.clientX-q.left)*W/q.width;let k=0;for(let i=1;i<n;i++)if(Math.abs(X(i)-x)<Math.abs(X(k)-x))k=i;if(e.type==='pointerdown'||e.pointerType!=='mouse')fijo=k;ver(k)};
+  sv.addEventListener('pointermove',mv);sv.addEventListener('pointerdown',mv);sv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')ver(fijo)});
+  $('hgan-tx').addEventListener('click',e=>{if(e.target.closest('b')&&CAP&&CAP.has(L[act].f))abrirCap(L[act])});
   ver(n-1);
-  $('hgan-tab').innerHTML=L.slice().reverse().map(p=>'<div><span>'+dm(p.f)+'</span><b class="'+(p.g<0?'neg':'pos')+'">'+sig(p.g,money)+'</b></div>').join('');
+  $('hgan-tab').innerHTML=L.slice().reverse().map(p=>'<div data-f="'+p.f+'"><span>'+dm(p.f)+'</span><b class="'+(p.g<0?'neg':'pos')+'">'+sig(p.g,money)+'</b></div>').join('');
 })();
 
 /* barras-2512 · cartera-2612: línea del valor y movimiento de fondos, con eje de tiempo real */
@@ -5190,5 +5223,16 @@ body:not(.locked) .nav-links a{font-weight:600!important}
 #hv-msg small{font-weight:500;color:#9bb6ce;font-size:12px;word-break:break-word}
 #hv-re{margin-top:4px;padding:8px 14px;border:1px solid #5599c6;border-radius:3px;background:#10263c;color:#f4f1ea;font:700 14px 'Montserrat',system-ui,sans-serif;cursor:pointer}
 </style>
+<style id="capturas-3112">#hgan-cap{margin-top:12px}#hgan-cap[hidden]{display:none}
+#hgan-cap button,#cap-dlg button,#hgan-tab .cap-fila{font-family:inherit;font-size:18px;font-weight:700;line-height:1.25;min-height:50px;padding:10px 18px;border-radius:14px;border:2px solid var(--navy,#0f2b46);cursor:pointer;background:#fff;color:var(--navy,#0f2b46)}
+#hgan-cap button{width:100%}#hgan-cap .cap-ver,#cap-dlg .cap-ver{background:var(--navy,#0f2b46);color:#fff}
+#hgan-tab>div{flex-wrap:wrap;align-items:center}#hgan-tab .cap-fila{flex:1 0 100%;min-height:46px;font-size:17px}
+#cap-dlg{width:min(620px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 20px);margin:auto;padding:0;border:0;border-radius:18px;background:#fbf7f0;color:#1d2a36;overflow:auto;overscroll-behavior:contain}
+#cap-dlg::backdrop{background:rgba(10,25,42,.78)}#cap-dlg .cap-in{padding:0 16px 18px}
+#cap-dlg header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 -16px 8px;padding:12px 16px;background:#fbf7f0;border-bottom:1px solid #e3d9c6}
+#cap-dlg h2{margin:0;font-size:21px;line-height:1.2}#cap-dlg .cap-w{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin:8px 0;font-size:18px;font-weight:600}#cap-dlg .cap-w b{font-weight:700}
+#cap-dlg .pos{color:#2f7d4f}#cap-dlg .neg{color:#b4342f}#cap-dlg .cap-n{margin:12px 0;padding:12px 14px;border-radius:12px;background:#e9eef3;font-size:18px;line-height:1.4;font-weight:600;white-space:pre-line}#cap-dlg [hidden]{display:none}
+#cap-dlg img{display:block;width:100%;height:auto;margin:12px 0;border-radius:12px}#cap-dlg .cap-m{margin:8px 0;font-size:18px;font-weight:600}#cap-dlg .cap-m:empty{display:none}
+#cap-dlg .cap-a{display:grid;gap:10px}#cap-dlg .cap-q{border-color:#b4342f;color:#b4342f}#cap-dlg .cap-l{display:block;font-size:18px;font-weight:700}#cap-dlg textarea{display:block;box-sizing:border-box;width:100%;margin-top:6px;padding:10px;font-family:inherit;font-size:18px;font-weight:600;line-height:1.4;border:2px solid #0f2b46;border-radius:12px;background:#fff;color:#1d2a36}</style>
 </body>
 </html>
