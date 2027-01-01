@@ -718,7 +718,7 @@ footer{margin-top:26px; text-align:center; font-size:var(--f12,12px); color:var(
 .mem-form .mi-row{margin-top:6px}
 </style>
 
-<nav class="site-nav" aria-label="Secciones"><a class="site-brand" href="#inicio"><i class="sb-pub">LA XVII</i><i class="sb-in">La XVII</i><span>NUESTRO REENCUENTRO</span></a><div id="saludo"><small>Hola Bípedo</small><strong></strong></div><div class="nav-links"><a href="#inicio">Inicio</a><a href="#fotos">Fotos</a><a href="#companeros">Compañeros</a><a href="#historias">Recuerdos</a><a href="#cumples">Cumpleaños</a><a href="#recorrido">Recorrido</a><a href="#fondo">Fondo</a><a href="#gestion">Gestionar</a></div><button id="acct" type="button" aria-label="Mi cuenta" title="Mi cuenta" hidden>👤</button><button id="theme" type="button" aria-label="Cambiar tema">◐</button></nav><div class="wrap" id="inicio">
+<nav class="site-nav" aria-label="Secciones"><a class="site-brand" href="#inicio"><i class="sb-pub">LA XVII</i><i class="sb-in">La XVII</i><span>NUESTRO REENCUENTRO</span></a><button type="button" id="saludo" title="Cambiar mi Nick"><small>Hola Bípedo</small><strong></strong></button><div class="nav-links"><a href="#inicio">Inicio</a><a href="#fotos">Fotos</a><a href="#companeros">Compañeros</a><a href="#historias">Recuerdos</a><a href="#cumples">Cumpleaños</a><a href="#recorrido">Recorrido</a><a href="#fondo">Fondo</a><a href="#gestion">Gestionar</a></div><button id="acct" type="button" aria-label="Mi cuenta" title="Mi cuenta" hidden>👤</button><button id="theme" type="button" aria-label="Cambiar tema">◐</button></nav><div class="wrap" id="inicio">
 <header class="hero portal-top" id="portal" aria-label="Promoción XVII">
   <div class="logos"><span class="medal medal-pirata" role="img" aria-label="Pirata Promoción XVII"></span><a class="crest-link" href="https://www.lnas.edu.ar/" target="_blank" rel="noopener" title="Liceo Naval Militar Almirante Storni · sitio oficial"><span class="medal medal-escudo" role="img" aria-label="Escudo Liceo Naval Militar Almirante Storni"></span></a></div>
   <h1 class="h-title"><span class="h-k1">PROMO XVII</span><span class="h-k2">LICEO NAVAL MILITAR ALMIRANTE STORNI</span></h1>
@@ -1101,6 +1101,12 @@ const $=id=>document.getElementById(id);
     <button class="marcha-x" type="button" aria-label="Cerrar" onclick="AUTH.closeAccount()">×</button>
     <div class="marcha-head"><span class="marcha-eyebrow">MI CUENTA</span><h2 id="acct-title">Hola</h2></div>
     <p id="acct-who" class="muted"></p>
+    <form id="nick-form" class="nick-box" autocomplete="off">
+      <label for="nick-in">¿Cómo querés que te llamemos?</label>
+      <p>Es tu Nick: así te saludan la página y el Pirata.</p>
+      <div class="nick-fila"><input id="nick-in" type="text" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="primary" type="submit" id="nick-btn">Guardar</button></div>
+      <p class="gate-msg" id="nick-msg" role="status"></p>
+    </form>
     <div class="hu-box" id="hu-box" hidden><p class="pw-title"><svg class="hu-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 11v3.5c0 2.5-.8 4.6-2 6.3"/><path d="M8.6 9.4A4 4 0 0 1 16 11.5v1.8c0 2.6-.5 5-1.5 7"/><path d="M5.8 7.6A7 7 0 0 1 19 11.4v1.6c0 1.6-.2 3.2-.6 4.6"/><path d="M5 11.2v1.2c0 2.2-.4 4-1.1 5.4"/><path d="M7.6 4.3A9.2 9.2 0 0 1 20.8 9"/><path d="M8.6 13.4c0 2.6-.6 5-1.8 7"/></svg> Ingreso con huella</p><p class="hu-txt" id="hu-txt">Activala una vez en cada teléfono y la próxima vez entrás con la huella o la cara, sin clave.</p><ul class="hu-list" id="hu-list"></ul><div class="actions"><button class="primary" type="button" id="hu-reg">Activar en este teléfono</button></div><p class="gate-msg" id="hu-msg" role="alert"></p></div><form id="pw-form" autocomplete="off">
       <p class="pw-title">Cambiar mi contraseña</p>
       <label class="field">Contraseña actual<input id="pw-old" type="password" autocomplete="current-password" required autocapitalize="none"></label>
@@ -1540,10 +1546,23 @@ const $=id=>document.getElementById(id);
   }
 
   /* ---------- cuenta ---------- */
+  /* nick-0101 */
+  const nickDe=()=>{const a=String(window.MI_APODO||'').trim();if(a)return a;const w=String(umeta().name||window.MI_NOMBRE||'').trim().split(/\s+/);return w[1]||w[0]||''};
+  function nickPinta(){const n=nickDe();$('acct-title').textContent='Hola, '+(n||'compañero');const q=document.querySelector('#saludo strong');if(q)q.textContent=n;
+    const i=$('nick-in');if(i)i.value=n;msg('nick-msg','')}
+  async function nickGuardar(e){
+    e.preventDefault();const b=$('nick-btn'),v=$('nick-in').value.replace(/\s+/g,' ').trim();
+    if(!v){msg('nick-msg','Escribí tu Nick.');return}
+    if(/[<>]/.test(v)){msg('nick-msg','No uses los signos < ni >.');return}
+    b.disabled=true;msg('nick-msg','Guardando…',true);
+    try{window.MI_APODO=(await rpc('guardar_mi_nick',{p_nick:v}))||v;nickPinta();$('nick-in').blur();msg('nick-msg','¡Listo! Ahora te decimos '+window.MI_APODO+'.',true)}
+    catch(err){msg('nick-msg',/Nick|padrón/.test(err&&err.message||'')?err.message:'No se pudo guardar. Revisá tu conexión y probá de nuevo.')}
+    finally{b.disabled=false}
+  }
   function openAccount(){
     const m=$('acct-modal');if(!m)return;
     const u=umeta();
-    $('acct-title').textContent='Hola, '+((u.name||'').split(' ').slice(-1)[0]||'compañero');
+    nickPinta();
     $('acct-who').textContent='Matrícula '+(u.matricula||'')+' · '+(u.name||'')+(isAdmin()?' · administrador':'');
     msg('pw-msg','');$('pw-form').reset();
     m.classList.add('open');m.setAttribute('aria-hidden','false');
@@ -1668,6 +1687,7 @@ const $=id=>document.getElementById(id);
     const hr=$('hu-reg');if(hr)hr.addEventListener('click',huRegister);
     const hli=$('hu-list');if(hli)hli.addEventListener('click',e=>{const b=e.target.closest('.hu-del');if(b)huDelete(b)});
     const ac=$('acct');if(ac)ac.addEventListener('click',openAccount);
+    const sl=$('saludo');if(sl)sl.addEventListener('click',openAccount);const nf=$('nick-form');if(nf)nf.addEventListener('submit',nickGuardar);
     const lo=$('logout-btn');if(lo)lo.addEventListener('click',logout);
     const pf=$('pw-form');
     if(pf){
@@ -5341,6 +5361,17 @@ body:not(.locked) #saludo{order:2}
 @media(min-width:1280px){body:not(.locked) .site-nav .nav-links{order:3}body:not(.locked) .site-brand{order:4;margin:0}}
 @media(min-width:1000px) and (max-width:1279px){body:not(.locked) .site-nav{flex-wrap:wrap;gap:8px 14px}body:not(.locked) .nav-links{flex-basis:100%}}
 @media(max-width:350px){#saludo small{font-size:14px}#saludo strong{font-size:17px}body:not(.locked) .sb-in{font-size:24px}}
+</style>
+<style id="nick-0101">
+#saludo{background:none;border:0;padding:0;text-align:left;align-items:flex-start;cursor:pointer;-webkit-appearance:none;appearance:none}
+.nick-box{margin:10px 0 14px;padding:14px;border:2px solid #4b8fd0;border-radius:12px;background:#fffdf8;color:#0e2a42}
+.nick-box label{display:block;font-size:19px;font-weight:700;line-height:1.25;color:#0e2a42}
+.nick-box p{margin:4px 0 10px;font-size:16px;font-weight:600;line-height:1.35;color:#0e2a42}
+.nick-fila{display:flex;gap:10px;flex-wrap:wrap}
+.nick-fila input{flex:1 1 170px;min-width:0;padding:11px 12px;border:2px solid #0e2a42;border-radius:10px;background:#fff;color:#0e2a42;font-size:19px;font-weight:700}
+.nick-fila button{flex:0 0 auto;font-size:17px!important;font-weight:700!important;min-height:48px}
+.nick-box .gate-msg{margin:10px 0 0;font-size:17px;font-weight:700;color:#b4342f;min-height:0}.nick-box .gate-msg.ok{color:#22663f}.nick-box .gate-msg:empty{display:none}
+body.clave-obl #nick-form{display:none!important}
 </style>
 </body>
 </html>
