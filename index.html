@@ -1735,7 +1735,7 @@ const $=id=>document.getElementById(id);
   const VIVO=false;   /* contador en vivo: false = valor registrado, fijo */
   const K=DATA.kpi, puesto=(K.capital||0)-(K.gastos||0), P=v=>'$'+nf2.format(v), S=v=>{const x=Math.round(v*100)/100;return (x<0?'−':'+')+P(Math.abs(x))};
   const viv=FL.filter(x=>x.b>Date.now());
-  const conV=(VIVO?viv:FL).filter(x=>x.f).sort((a,b)=>a.b-b.b), ult=conV[conV.length-1], fin=ult?base+FL.reduce((s,x)=>s+Math.max(0,Math.min(ult.b,x.b)-x.a)*x.r,0):0;
+  const ult=null, fin=0;   /* valor-manual-0101: sin proyección al vencimiento */
   const fila=(a,b,c,id)=>'<div'+(c?' class="'+c+'"':'')+'><span>'+a+'</span><b'+(id?' id="'+id+'"':'')+'>'+b+'</b></div>';
   let hoyEl=null,difEl=null; const I0=(DATA.movs||[]).filter(x=>x.t==='inv').map(x=>x.f).concat((DATA.inst||[]).filter(i=>i.desde).map(i=>i.desde)).sort();   /* primera inversión de la gestión */
   if(!window.GESTION_ARCHIVO){
@@ -1753,10 +1753,10 @@ const $=id=>document.getElementById(id);
       const F=M.concat(ini?[[d0,ini]]:[]), f=r=>F.reduce((s,x)=>s+x[1]*Math.pow(1+r,Math.max(0,T-x[0])/365),0)-V;
       if(!F.some(x=>T>x[0])) return null; let a=-.99,b=20; if(f(a)>0||f(b)<0) return null;
       for(let i=0;i<90;i++){const m=(a+b)/2;if(f(m)>0)b=m;else a=m} return (a+b)/2;};
-    const pinta=()=>{const w=(id,T,V)=>{const q=document.getElementById(id),x=q&&tir(T,V);if(q)q.textContent=x==null?'—':nf2.format(Math.abs(x)<5e-5?0:x*100)+'%'};w('k-tir',loc(Date.now()),act());if(ult)w('k-tirf',iso(ult.f),fin)};
+    const pinta=()=>{const w=(id,T,V)=>{const q=document.getElementById(id),x=q&&tir(T,V);if(q)q.textContent=x==null?'—':nf2.format(Math.abs(x)<5e-5?0:x*100)+'%'};w('k-tir',VIVO||pr.length!==3?loc(Date.now()):iso(pr[2]+'-'+pr[1].padStart(2,'0')+'-'+pr[0].padStart(2,'0')),act());if(ult)w('k-tirf',iso(ult.f),fin)};
     setTimeout(pinta,0);
   }
-  const show=v=>{box.textContent='$'+nf2.format(v)}, act=()=>{if(VIVO)return now();const h=new Date().setHours(18,0,0,0);return base+FL.reduce((s,x)=>s+Math.max(0,Math.min(h,x.b)-x.a)*x.r,0)}, cmp=()=>{if(hoyEl){const v=act();hoyEl.textContent=P(v);difEl.textContent=S(v-puesto);const n=v-puesto<-.005;document.getElementById('k-dif-l').textContent=n?'Pérdida a hoy':'Ganancia a hoy';difEl.style.setProperty('color',n?'#ff9d92':'',n?'important':'')}};cmp();
+  const show=v=>{box.textContent='$'+nf2.format(v)}, act=()=>{return VIVO?now():base}/* valor-manual-0101: manda el valor cargado, sin sumar intereses */, cmp=()=>{if(hoyEl){const v=act();hoyEl.textContent=P(v);difEl.textContent=S(v-puesto);const n=v-puesto<-.005;document.getElementById('k-dif-l').textContent=n?'Pérdida a hoy':'Ganancia a hoy';difEl.style.setProperty('color',n?'#ff9d92':'',n?'important':'')}};cmp();
   /* sin-tna-0101: sin el renglón de la TNA ponderada */
   // arranque: cuenta desde cero hasta el valor de hoy, después sigue sumando centavos
   if(!VIVO){show(base);return}
@@ -4074,7 +4074,7 @@ function fundCompute(cfg, movs){
     /* 2 · valuación */
     const c=valDraft||w.cfg;
     h+='<details class="tools"'+(cfgNew||valDraft?' open':'')+'><summary>Valuación completa y fecha de corte (avanzado)</summary><div>'
-      +'<p class="muted">Cargá lo que muestra el broker. El valor del fondo es la suma de los instrumentos; la TNA se usa para la tasa ponderada y la TIR. Para invertir o cobrar usá «Cargar movimiento» → Inversión: la plata se mueve sola. Acá cada compra aparece por separado. Si aplicás una valuación, manda sobre los ajustes automáticos de efectivo.</p>'
+      +'<p class="muted">Cargá lo que muestra el broker. El valor del fondo es la suma de los instrumentos; la TNA es solo un dato: no cambia el valor. Para invertir o cobrar usá «Cargar movimiento» → Inversión: la plata se mueve sola. Acá cada compra aparece por separado. Si aplicás una valuación, manda sobre los ajustes automáticos de efectivo.</p>'
       +'<div class="form-grid"><label class="field">Fecha de corte<input id="fa-corte" type="date" value="'+e(c.corte)+'"></label>'
       +'<label class="field">Cuotas vencidas a esa fecha<input id="fa-meses" type="number" min="0" max="12" value="'+e(c.meses_n)+'"></label></div>'
       +'<div id="fa-insts">'+(c.inst||[]).map(filaInst).join('')+'</div>'
