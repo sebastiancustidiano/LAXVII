@@ -1734,7 +1734,7 @@ const $=id=>document.getElementById(id);
   /* valor-1012 */
   const VIVO=false;   /* contador en vivo: false = valor registrado, fijo */
   const K=DATA.kpi, puesto=(K.capital||0)-(K.gastos||0), P=v=>'$'+nf2.format(v), S=v=>{const x=Math.round(v*100)/100;return (x<0?'−':'+')+P(Math.abs(x))};
-  const viv=FL.filter(x=>x.b>Date.now()), inv=viv.reduce((s,x)=>s+x.v,0), pond=base?viv.reduce((s,x)=>s+x.t*x.v,0)/base:0;
+  const viv=FL.filter(x=>x.b>Date.now());
   const conV=(VIVO?viv:FL).filter(x=>x.f).sort((a,b)=>a.b-b.b), ult=conV[conV.length-1], fin=ult?base+FL.reduce((s,x)=>s+Math.max(0,Math.min(ult.b,x.b)-x.a)*x.r,0):0;
   const fila=(a,b,c,id)=>'<div'+(c?' class="'+c+'"':'')+'><span>'+a+'</span><b'+(id?' id="'+id+'"':'')+'>'+b+'</b></div>';
   let hoyEl=null,difEl=null; const I0=(DATA.movs||[]).filter(x=>x.t==='inv').map(x=>x.f).concat((DATA.inst||[]).filter(i=>i.desde).map(i=>i.desde)).sort();   /* primera inversión de la gestión */
@@ -1743,7 +1743,7 @@ const $=id=>document.getElementById(id);
     c.innerHTML=fila('Recaudado',P((K.capital||0)-(K.comun||0)))+fila('+ Saldo inicial',P(K.comun||0))+(K.gastos?fila('− Gastos',P(K.gastos)):'')+fila('Total puesto',P(puesto),'k-tot')
       +fila('Cartera hoy',P(base),'','k-hoy')+fila('<i id="k-dif-l" style="font-style:normal">Ganancia a hoy</i>',S(base-puesto),'','k-dif')+fila('TIR real a hoy','…','k-dif','k-tir')
       +(ult?fila('Cartera al '+ult.f.split('-').reverse().join('/').replace('/20','/'),P(fin),'k-sep')+fila(fin-puesto<-.005?'Pérdida final':'Ganancia final',S(fin-puesto))+fila('TIR real final','…','k-dif','k-tirf'):'')
-      +'<p>TIR real: tasa efectiva anual entre la plata puesta, desde el día que entró, y el valor de la cartera. '+(I0.length?'El saldo inicial cuenta desde la primera inversión ('+I0[0].slice(0,10).split('-').reverse().join('/')+'). ':'')+(ult?'Los valores al vencimiento son estimados, sin comisiones.':'')+'</p>';
+      ;
     box.insertAdjacentElement('afterend',c);hoyEl=c.querySelector('#k-hoy');difEl=c.querySelector('#k-dif');
     /* TIR ponderada por dinero */
     const iso=f=>Date.parse(String(f).slice(0,10)+'T00:00:00Z')/864e5, loc=t=>{const d=new Date(t);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5};
@@ -1757,10 +1757,7 @@ const $=id=>document.getElementById(id);
     setTimeout(pinta,0);
   }
   const show=v=>{box.textContent='$'+nf2.format(v)}, act=()=>{if(VIVO)return now();const h=new Date().setHours(18,0,0,0);return base+FL.reduce((s,x)=>s+Math.max(0,Math.min(h,x.b)-x.a)*x.r,0)}, cmp=()=>{if(hoyEl){const v=act();hoyEl.textContent=P(v);difEl.textContent=S(v-puesto);const n=v-puesto<-.005;document.getElementById('k-dif-l').textContent=n?'Pérdida a hoy':'Ganancia a hoy';difEl.style.setProperty('color',n?'#ff9d92':'',n?'important':'')}};cmp();
-  const note=document.createElement('div');note.className='k-live';
-  note.textContent=pond>0?((VIVO?'● Estimado en vivo '+desdeTx+' · ':'● ')+'TNA ponderada '+nf2.format(pond*100)+'% ('+nf1.format(inv/base*100)+'% invertido, '+nf1.format(100-inv/base*100)+'% sin invertir)'):'';
-  box.insertAdjacentElement('afterend',note);
-  const st=document.createElement('style');st.textContent='.k-live{margin-top:4px;font:600 var(--f11,11px)/1.3 "IBM Plex Mono",monospace;letter-spacing:.04em;color:var(--muted)}.k-live::first-letter{color:#2e9d5b}';document.head.appendChild(st);
+  /* sin-tna-0101: sin el renglón de la TNA ponderada */
   // arranque: cuenta desde cero hasta el valor de hoy, después sigue sumando centavos
   if(!VIVO){show(base);return}
   const t1=performance.now(),D=1600;
