@@ -718,7 +718,7 @@ footer{margin-top:26px; text-align:center; font-size:var(--f12,12px); color:var(
 .mem-form .mi-row{margin-top:6px}
 </style>
 
-<nav class="site-nav" aria-label="Secciones"><a class="site-brand" href="#inicio">LA XVII<span>NUESTRO REENCUENTRO</span></a><div class="nav-links"><a href="#inicio">Inicio</a><a href="#fotos">Fotos</a><a href="#companeros">Compañeros</a><a href="#historias">Recuerdos</a><a href="#cumples">Cumpleaños</a><a href="#recorrido">Recorrido</a><a href="#fondo">Fondo</a><a href="#gestion">Gestionar</a></div><button id="acct" type="button" aria-label="Mi cuenta" title="Mi cuenta" hidden>👤</button><button id="theme" type="button" aria-label="Cambiar tema">◐</button></nav><div class="wrap" id="inicio">
+<nav class="site-nav" aria-label="Secciones"><a class="site-brand" href="#inicio"><i class="sb-pub">LA XVII</i><i class="sb-in">La XVII</i><span>NUESTRO REENCUENTRO</span></a><div id="saludo"><small>Hola Bípedo</small><strong></strong></div><div class="nav-links"><a href="#inicio">Inicio</a><a href="#fotos">Fotos</a><a href="#companeros">Compañeros</a><a href="#historias">Recuerdos</a><a href="#cumples">Cumpleaños</a><a href="#recorrido">Recorrido</a><a href="#fondo">Fondo</a><a href="#gestion">Gestionar</a></div><button id="acct" type="button" aria-label="Mi cuenta" title="Mi cuenta" hidden>👤</button><button id="theme" type="button" aria-label="Cambiar tema">◐</button></nav><div class="wrap" id="inicio">
 <header class="hero portal-top" id="portal" aria-label="Promoción XVII">
   <div class="logos"><span class="medal medal-pirata" role="img" aria-label="Pirata Promoción XVII"></span><a class="crest-link" href="https://www.lnas.edu.ar/" target="_blank" rel="noopener" title="Liceo Naval Militar Almirante Storni · sitio oficial"><span class="medal medal-escudo" role="img" aria-label="Escudo Liceo Naval Militar Almirante Storni"></span></a></div>
   <h1 class="h-title"><span class="h-k1">PROMO XVII</span><span class="h-k2">LICEO NAVAL MILITAR ALMIRANTE STORNI</span></h1>
@@ -3479,7 +3479,8 @@ el('management').innerHTML=`<section class="community-section" id="gestion"><p c
 const modal=document.createElement('dialog');modal.id='photo-dialog';document.body.appendChild(modal);modal.addEventListener('close',()=>{modal.querySelectorAll('video').forEach(v=>{try{v.pause()}catch(e){}})});
 const empty=(icon,title,body)=>`<div class="empty"><span class="empty-icon">${icon}</span><b>${title}</b><span>${body}</span></div>`;
 /* perfil-2711: foto de la ficha propia en el botón de cuenta */
-function acctFoto(){const ac=el('acct');if(!ac)return;const me=window.MI_NOMBRE,p=(me&&state.profiles[me])||{},ph=p.photo||(me&&PHOTOS[me])||'';if(!ph){ac.classList.remove('con-foto');ac.style.removeProperty('background-image');if(!ac.textContent)ac.textContent='👤';return}const set=()=>{ac.style.setProperty('background-image','url("'+String(SS(ph)).replace(/"/g,'%22')+'")','important');ac.classList.add('con-foto');ac.textContent=''};set();if(window.ensureSigned&&/\/storage\/v1\//.test(ph))ensureSigned([{src:ph}]).then(a=>{if(a)set()}).catch(()=>{});}
+function saludo(){const q=document.querySelector('#saludo strong');if(!q)return;let n=String(window.MI_APODO||'').trim();if(!n){const u=window.AUTH&&AUTH.user&&AUTH.user(),w=String((u&&u.user_metadata&&u.user_metadata.name)||window.MI_NOMBRE||'').trim().split(/\s+/);n=w[1]||w[0]||''}q.textContent=n}
+function acctFoto(){try{saludo()}catch(e){}/* saludo-0101 */const ac=el('acct');if(!ac)return;const me=window.MI_NOMBRE,p=(me&&state.profiles[me])||{},ph=p.photo||(me&&PHOTOS[me])||'';if(!ph){ac.classList.remove('con-foto');ac.style.removeProperty('background-image');if(!ac.textContent)ac.textContent='👤';return}const set=()=>{ac.style.setProperty('background-image','url("'+String(SS(ph)).replace(/"/g,'%22')+'")','important');ac.classList.add('con-foto');ac.textContent=''};set();if(window.ensureSigned&&/\/storage\/v1\//.test(ph))ensureSigned([{src:ph}]).then(a=>{if(a)set()}).catch(()=>{});}
 function render(){
  try{acctFoto()}catch(e){}
  renderMedia();
@@ -5323,6 +5324,23 @@ body:not(.locked) .nav-links a{font-weight:600!important}
 #fa-ppc-tx .neg{color:#b4342f;font-weight:700}
 #fa-cual{max-width:100%}
 .fa-dup button{margin-left:6px}
+</style>
+<style id="saludo-0101">
+.site-brand i{font-style:normal}.sb-in,#saludo{display:none}
+body:not(.locked) .sb-pub{display:none}
+body:not(.locked) #acct{order:1;margin:0!important;width:48px!important;height:48px!important;flex:none}
+body:not(.locked) .site-nav .nav-links{order:4}
+body:not(.locked) .site-brand{order:3;margin-left:auto;text-align:right;align-items:flex-end}
+body:not(.locked) .sb-in{display:block;line-height:1;font-size:28px;color:var(--rojo)}
+body:not(.locked) #saludo{display:flex;flex-direction:column;min-width:0;flex:0 1 auto;line-height:1.15;color:#efe3c8}
+body:not(.locked) #saludo{order:2}
+#saludo small{font-family:Montserrat,system-ui,sans-serif;font-size:16px;font-weight:600;color:#efe3c8;white-space:nowrap}
+#saludo strong{font-family:'Alfa Slab One',Rockwell,Georgia,serif;font-weight:400;font-size:20px;color:#8fc1e8;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:999px){body:not(.locked) .site-nav{flex-wrap:wrap;gap:8px 12px}body:not(.locked) .site-nav .nav-links{width:100%;flex-basis:100%}body:not(.locked) #saludo{max-width:calc(100% - 200px)}}
+@media(min-width:1000px){body:not(.locked) .site-nav{padding-left:20px;padding-right:20px}body:not(.locked) .nav-links{justify-content:center}body:not(.locked) #saludo{max-width:200px}}
+@media(min-width:1280px){body:not(.locked) .site-nav .nav-links{order:3}body:not(.locked) .site-brand{order:4;margin:0}}
+@media(min-width:1000px) and (max-width:1279px){body:not(.locked) .site-nav{flex-wrap:wrap;gap:8px 14px}body:not(.locked) .nav-links{flex-basis:100%}}
+@media(max-width:350px){#saludo small{font-size:14px}#saludo strong{font-size:17px}body:not(.locked) .sb-in{font-size:24px}}
 </style>
 </body>
 </html>
